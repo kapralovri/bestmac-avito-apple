@@ -107,6 +107,40 @@ _assigned = {t.id for n in _ast.walk(_main) if isinstance(n, (_ast.Assign, _ast.
 _clash = sorted(_assigned & _mod_funcs)
 check(f"нет перекрытых имён: {_clash}", not _clash)
 
+print("\n[guards] Защита базы от пустого прогона (05.12: --clean + 0 объявлений стёрли 182 строки)")
+def _row(fam, model, ram, ssd, n=10):
+    chip = "Apple M2" if "M2" in model else "Apple M1"
+    return {"family": fam, "model_name": model, "processor": chip, "ram": ram, "ssd": ssd,
+            "samples_count": n, "median_price": 50000}
+_db = {P.db_key(r): r for r in [_row("MacBook", "MacBook Air 13 (2020, M1)", 8, 256),
+                                 _row("MacBook", "MacBook Air 13 (2020, M1)", 8, 512),
+                                 _row("MacBook", "MacBook Air 13 (2022, M2)", 8, 256),
+                                 _row("MacBook", "MacBook Air 13 (2022, M2)", 16, 512),
+                                 _row("iMac", "iMac 24 (2021, M1)", 8, 256)]}
+
+check("0 объявлений → пустой прогон", P.run_verdict(0, 400) == "empty")
+check("меньше 20% от прошлого → подозрительно мало", P.run_verdict(50, 400) == "too_few")
+check("нормальный прогон → ok", P.run_verdict(300, 400) == "ok")
+check("первый прогон без прошлых данных → ok", P.run_verdict(5, 0) == "ok")
+
+_d = dict(_db)
+P.apply_clean(_d, [], ["MacBook"])
+check("--clean при пустом сборе не удаляет ни одной строки", _d == _db)
+_d = dict(_db)
+P.apply_clean(_d, [_row("MacBook", "MacBook Air 13 (2020, M1)", 8, 256)], ["MacBook"])
+check("--clean при сборе меньше половины семейства — старые строки остаются", len(_d) == len(_db))
+_d = dict(_db)
+_fresh = [_row("MacBook", "MacBook Air 13 (2020, M1)", 8, 256), _row("MacBook", "MacBook Air 13 (2022, M2)", 8, 256),
+          _row("MacBook", "MacBook Air 13 (2022, M2)", 16, 512)]
+P.apply_clean(_d, _fresh, ["MacBook"])
+check("--clean после успешного сбора удаляет только несобранные строки семейства",
+      P.db_key(_row("MacBook", "MacBook Air 13 (2020, M1)", 8, 512)) not in _d and len(_d) == 4)
+check("--clean не трогает другие семейства", P.db_key(_row("iMac", "iMac 24 (2021, M1)", 8, 256)) in _d)
+
+check("«ничего не найдено» — настоящая пустая выдача",
+      P.page_is_genuinely_empty("По вашему запросу ничего не найдено. Попробуйте изменить запрос"))
+check("пустая страница без такой фразы — блокировка", not P.page_is_genuinely_empty("Авито Объявления Войти"))
+
 print()
 if _fails:
     print(f"❌ ПРОВАЛЕНО {len(_fails)}: " + "; ".join(_fails))
