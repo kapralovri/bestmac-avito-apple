@@ -22,8 +22,8 @@ test('по модели: максимум надёжных, число конф�
     row('Mac Studio M1 Max', 'Apple M1 Max', 32, 512, 90000, 2),
   ];
   assert.deepEqual(modelPriceSummaries(stats, CATALOG, NOW), [
-    { name: 'MacBook Air 13 (2022, M2)', slug: 'macbook-air-13-2022-m2', family: 'MacBook Air', maxBuyout: 52000, configs: 2 },
-    { name: 'Mac mini (2024, M4)', slug: 'mac-mini-2024-m4', family: 'Mac mini', maxBuyout: 40000, configs: 1 },
+    { name: 'MacBook Air 13 (2022, M2)', slug: 'macbook-air-13-2022-m2', family: 'MacBook Air', maxBuyout: 52000, configs: 2, approx: false },
+    { name: 'Mac mini (2024, M4)', slug: 'mac-mini-2024-m4', family: 'Mac mini', maxBuyout: 40000, configs: 1, approx: false },
   ]);
 });
 

@@ -14,6 +14,9 @@ import type { SellMatch } from '@/lib/model-slugs';
 
 export const MIN_SAMPLES = 5;
 export const FRESH_DAYS = 30;
+// Задача 1.2: цена 31–90 дней — «ориентир, точную назовём по фото»; старше —
+// только оценка по фото. Страница модели при этом в индексе всегда.
+export const APPROX_DAYS = 90;
 
 export interface SellConfig {
   processor: string;
@@ -27,6 +30,7 @@ export interface SellConfig {
   updatedAt: string;
   manual: boolean;
   reliable: boolean;
+  approx: boolean;              // 31–90 дней: показываем как ориентир
 }
 
 export interface SellModelPrices {
@@ -34,8 +38,9 @@ export interface SellModelPrices {
   reliable: SellConfig[];       // только надёжные — таблица и FAQ
   maxBuyout: number;            // «до X ₽»; 0 — надёжных нет
   reliableSamples: number;      // сумма объявлений надёжных строк
-  latestUpdate: string | null;  // updated_at самой свежей надёжной строки
+  latestUpdate: string | null;  // updated_at самой свежей рыночной строки модели
   sourceModelNames: string[];   // названия строк базы — для ссылки на /ceny
+  approx: boolean;              // среди надёжных есть цены-ориентиры (31–90 дней)
 }
 
 const DAY_MS = 86_400_000;
@@ -118,6 +123,7 @@ function toConfig(s: AvitoPriceStat): SellConfig {
     updatedAt: s.updated_at || '',
     manual: Boolean(s.manual_override),
     reliable: false,
+    approx: false,
   };
 }
 
@@ -160,16 +166,19 @@ export function buildSellModelPrices(
   const configs = [...byConfig.values()].map(toConfig).sort((a, b) => a.ram - b.ram || a.ssd - b.ssd);
   for (const c of configs) {
     const age = ageDays(c.updatedAt, now);
-    c.reliable = c.manual || (c.samplesCount >= MIN_SAMPLES && age !== null && age <= FRESH_DAYS);
+    c.reliable = c.manual || (c.samplesCount >= MIN_SAMPLES && age !== null && age <= APPROX_DAYS);
+    c.approx = c.reliable && !c.manual && age !== null && age > FRESH_DAYS;
   }
   dropPriceInversions(configs);
 
   const reliable = configs.filter((c) => c.reliable);
-  // Выборка и дата — только по рыночным строкам: ручная цена — цифра владельца,
+  // Выборка — только по рыночным строкам: ручная цена — цифра владельца,
   // а не «объявления за последние 30 дней».
   const market = reliable.filter((c) => !c.manual);
+  // Дата — самая свежая рыночная строка модели, как на /ceny/<модель>: одна дата
+  // на обеих страницах, даже если сама строка в таблицу не попала.
   let latest: SellConfig | null = null;
-  for (const c of market) {
+  for (const c of configs.filter((x) => !x.manual)) {
     const age = ageDays(c.updatedAt, now);
     if (age !== null && (!latest || age < (ageDays(latest.updatedAt, now) ?? Infinity))) latest = c;
   }
@@ -180,6 +189,7 @@ export function buildSellModelPrices(
     reliableSamples: market.reduce((n, c) => n + c.samplesCount, 0),
     latestUpdate: latest ? latest.updatedAt : null,
     sourceModelNames: [...new Set([...byConfig.values()].map((s) => s.model_name))],
+    approx: reliable.some((c) => c.approx),
   };
 }
 
@@ -247,7 +257,10 @@ export function buildModelFaq(shortName: string, prices: SellModelPrices): FaqIt
 
   const faq: FaqItem[] = [{
     question: priceQuestion,
-    answer: prices.reliableSamples > 0
+    answer: prices.approx
+      ? `Ориентир — до ${formatRub(top.buyoutPrice)} за ${configLabel(top)}: цена по объявлениям на Авито ` +
+        'старше месяца, поэтому точную сумму назовём по фото за 15 минут.'
+      : prices.reliableSamples > 0
       ? `До ${formatRub(top.buyoutPrice)} за ${configLabel(top)}. Цена ${byListings(prices.reliableSamples)} ` +
         'на Авито за последние 30 дней; точную сумму назовём после осмотра.'
       : `До ${formatRub(top.buyoutPrice)} за ${configLabel(top)}. Точную сумму назовём после осмотра.`,
@@ -262,8 +275,9 @@ export function buildModelFaq(shortName: string, prices: SellModelPrices): FaqIt
   faq.push({
     question: `Какая конфигурация ${shortName} встречается чаще всего?`,
     answer: `${configLabel(common)} — ${common.samplesCount} ` +
-      `${plural(common.samplesCount, 'объявление', 'объявления', 'объявлений')} на Авито за последние 30 дней. ` +
-      `Её выкупаем до ${formatRub(common.buyoutPrice)}.`,
+      `${plural(common.samplesCount, 'объявление', 'объявления', 'объявлений')} на Авито` +
+      `${prices.approx ? '' : ' за последние 30 дней'}. ` +
+      `Её выкупаем ${prices.approx ? 'ориентировочно ' : ''}до ${formatRub(common.buyoutPrice)}.`,
   });
   return faq;
 }
@@ -278,6 +292,7 @@ export interface ModelPriceSummary {
   family: string;
   maxBuyout: number;
   configs: number; // надёжных конфигураций
+  approx: boolean; // есть цены-ориентиры старше месяца
 }
 
 export function modelPriceSummaries(
@@ -289,23 +304,32 @@ export function modelPriceSummaries(
   for (const m of catalog) {
     const p = buildSellModelPrices(stats, m.match, now);
     if (!p.reliable.length) continue;
-    out.push({ name: m.name, slug: m.slug, family: m.match.family, maxBuyout: p.maxBuyout, configs: p.reliable.length });
+    out.push({ name: m.name, slug: m.slug, family: m.match.family, maxBuyout: p.maxBuyout,
+               configs: p.reliable.length, approx: p.approx });
   }
   return out;
 }
 
-// ─── Индексация страниц моделей (GST-79) ─────────────────────────────────────
-// Страницы поколений без надёжных цен (Mac Studio M1/M2, iMac 27 Intel и т.п.)
-// Яндекс исключал как малоценные. Такие страницы остаются на сайте, но с noindex
-// и вне sitemap; как только появятся надёжные данные — вернутся в поиск сами.
-// Если база не прочиталась (null/undefined), ничего не выкидываем из индекса.
-export function shouldIndexModel(
-  stats: AvitoPriceStat[] | null | undefined,
-  match: SellMatch | undefined,
-  now: Date,
-): boolean {
-  if (!stats || !match) return true;
-  return buildSellModelPrices(stats, match, now).reliable.length > 0;
+// ─── Дата и диапазон для /ceny (задача 1.2) ──────────────────────────────────
+
+/** Самая свежая updated_at по всей базе — дата «обновлено» на /ceny вместо
+ *  generated_at (синк коллектора обновляет строки, но не generated_at). */
+export function freshestUpdate(stats: AvitoPriceStat[]): string | null {
+  const ref = new Date();
+  let best: string | null = null;
+  let bestAge = Infinity;
+  for (const s of stats || []) {
+    const age = ageDays((s && s.updated_at) || '', ref);
+    if (age !== null && age < bestAge) { bestAge = age; best = s.updated_at; }
+  }
+  return best;
+}
+
+/** «От–до» по медианам конфигураций: одиночные объявления-выбросы
+ *  (MacBook Pro 14 за 704 000 ₽) диапазон модели больше не растягивают. */
+export function medianRange(medians: number[]): { from: number; to: number } {
+  const v = medians.filter((n) => n > 0);
+  return v.length ? { from: Math.min(...v), to: Math.max(...v) } : { from: 0, to: 0 };
 }
 
 // ─── /business: цены б/у для компаний (docs/business-bu-mac.md) ─────────────

@@ -41,7 +41,7 @@ export async function generateMetadata({
   const description =
     `Сколько стоит ${model.displayName} б/у в Москве: от ${formatRub(model.minPrice)} ` +
     `до ${formatRub(model.maxPrice)}, медиана ${formatRub(model.medianPrice)}. ` +
-    `Актуальные рыночные цены по конфигурациям, данные обновляются ежедневно.`;
+    `Рыночные цены по конфигурациям по объявлениям Авито.`;
 
   return {
     title,
@@ -77,7 +77,7 @@ function buildFaqs(model: ModelPrice): Array<{ question: string; answer: string 
     {
       question: `Насколько актуальны эти цены?`,
       answer:
-        `Цены рассчитаны по объявлениям Авито в Москве и обновляются ежедневно. ` +
+        `Цены рассчитаны по объявлениям Авито в Москве. ` +
         `Последнее обновление: ${humanDate(model.updatedAt)}. Всего в расчёте учтено ` +
         `${model.samplesCount} объявлений.`,
     },
@@ -216,16 +216,16 @@ export default async function ModelPricePage({
                       <tr key={i} className="border-t border-border/60">
                         <td className="px-4 py-3">{c.processor || '—'}</td>
                         <td className="px-4 py-3 whitespace-nowrap">{formatConfig(c.ram, c.ssd) || '—'}</td>
-                        <td className="px-4 py-3 whitespace-nowrap">{formatRub(c.minPrice)}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">{c.minPrice ? formatRub(c.minPrice) : '—'}</td>
                         <td className="px-4 py-3 whitespace-nowrap font-semibold">{formatRub(c.medianPrice)}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{formatRub(c.maxPrice)}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{c.maxPrice ? formatRub(c.maxPrice) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
               <p className="text-xs text-muted-foreground mt-2">
-                Цены в рублях по рынку б/у Москвы. Медиана — типичная цена, «от» и «до» — границы P10–P90.
+                Цены в рублях по рынку б/у Москвы. Медиана — типичная цена, «от» и «до» — границы объявлений; одиночные выбросы скрыты («—»).
               </p>
             </section>
           )}

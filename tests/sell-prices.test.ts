@@ -53,11 +53,12 @@ test('Intel: процессор без «Apple»', () => {
   assert.equal(matchRows(stats, { family: 'iMac', screen: 27, chip: 'Intel' }).length, 1);
 });
 
-test('надёжность: от 5 объявлений и не старше 30 дней', () => {
+// Задача 1.2: 31–90 дней — цена-ориентир (sell-price-tiers.test.ts), старше 90 — нет.
+test('надёжность: от 5 объявлений и не старше 90 дней', () => {
   const p = buildSellModelPrices([
     row('Mac mini M4', 'Apple M4', 16, 256, 50000, 5),
     row('Mac mini M4', 'Apple M4', 16, 512, 70000, 4),
-    row('Mac mini M4', 'Apple M4', 24, 512, 90000, 9, '2026-08-01 10:00'),
+    row('Mac mini M4', 'Apple M4', 24, 512, 90000, 9, '2026-05-01 10:00'),
   ], MINI_M4, NOW);
   assert.deepEqual(p.configs.map((c) => c.reliable), [true, false, false]);
   assert.deepEqual(p.reliable.map((c) => c.ssd), [256]);

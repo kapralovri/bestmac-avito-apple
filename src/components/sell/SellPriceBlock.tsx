@@ -24,7 +24,12 @@ export default function SellPriceBlock({ shortName, prices, updatedLabel, cenyHr
         </h2>
         {has ? (
           <>
-            {prices.reliableSamples > 0 && (
+            {prices.approx ? (
+              <p className="text-center text-muted-foreground mb-6">
+                Ориентир по объявлениям на Авито{updatedLabel ? `, обновлено ${updatedLabel}` : ''} —
+                данные старше месяца, точную сумму назовём по фото за 15 минут
+              </p>
+            ) : prices.reliableSamples > 0 && (
               <p className="text-center text-muted-foreground mb-6">
                 По {prices.reliableSamples} объявлениям на Авито за последние 30 дней
                 {updatedLabel ? `, обновлено ${updatedLabel}` : ''}
@@ -41,7 +46,9 @@ export default function SellPriceBlock({ shortName, prices, updatedLabel, cenyHr
                 {prices.reliable.map((c) => (
                   <tr key={`${c.ram}/${c.ssd}`} className="border-t border-border/60">
                     <td className="p-3">{configLabel(c)}</td>
-                    <td className="p-3 text-right font-medium">до {formatRub(c.buyoutPrice)}</td>
+                    <td className="p-3 text-right font-medium">
+                      {c.approx ? '≈ ' : ''}до {formatRub(c.buyoutPrice)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

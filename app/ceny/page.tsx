@@ -99,7 +99,7 @@ export default async function PriceIndexPage() {
           </p>
           {updated && (
             <p className="text-sm text-muted-foreground mb-8">
-              Обновлено: <time dateTime={generatedAt}>{updated}</time> · данные обновляются ежедневно
+              Обновлено: <time dateTime={generatedAt}>{updated}</time>
             </p>
           )}
 
