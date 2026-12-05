@@ -32,7 +32,7 @@ interface SellModelProps {
 }
 
 type Result =
-  | { kind: 'price'; marketMin: number; marketMax: number; marketMedian: number; buyoutPrice: number; samplesCount: number; manual: boolean }
+  | { kind: 'price'; marketMin: number; marketMax: number; marketMedian: number; buyoutPrice: number; samplesCount: number; manual: boolean; approx: boolean }
   | { kind: 'photo' };
 
 /** calculateBuyoutPrice работает со строкой базы — собираем её из конфигурации. */
@@ -70,7 +70,7 @@ const SellModel = ({ modelName, slug, configs, totalListings, updatedLabel }: Se
     const r = calculateBuyoutPrice(toStat(cfg), condition);
     setResult({
       kind: 'price', marketMin: r.marketMin, marketMax: r.marketMax, marketMedian: r.marketMedian,
-      buyoutPrice: r.buyoutPrice, samplesCount: r.samplesCount, manual: cfg.manual,
+      buyoutPrice: r.buyoutPrice, samplesCount: r.samplesCount, manual: cfg.manual, approx: cfg.approx,
     });
   };
 
@@ -240,9 +240,19 @@ const SellModel = ({ modelName, slug, configs, totalListings, updatedLabel }: Se
                         <p className="text-sm text-muted-foreground">{processor} / {ram} GB RAM / {formatSsd(Number(ssd))}</p>
                       </div>
                       <div className="text-center p-6 bg-muted/30 rounded-xl border">
-                        <p className="text-sm text-muted-foreground mb-2">Рыночная цена сейчас</p>
-                        <p className="text-3xl md:text-4xl font-bold">{formatPrice(result.marketMin)} – {formatPrice(result.marketMax)}</p>
-                        <p className="text-sm text-muted-foreground mt-2">Медиана: {formatPrice(result.marketMedian)}</p>
+                        <p className="text-sm text-muted-foreground mb-2">
+                          {result.approx ? 'Рыночная цена — ориентир' : 'Рыночная цена сейчас'}
+                        </p>
+                        {/* Одиночные объявления-выбросы (704 000 ₽ за MacBook Pro 14) диапазон
+                            не растягивают: при явном выбросе — только медиана (задача 1.2). */}
+                        {result.marketMin >= result.marketMedian * 0.5 && result.marketMax <= result.marketMedian * 1.6 ? (
+                          <>
+                            <p className="text-3xl md:text-4xl font-bold">{formatPrice(result.marketMin)} – {formatPrice(result.marketMax)}</p>
+                            <p className="text-sm text-muted-foreground mt-2">Медиана: {formatPrice(result.marketMedian)}</p>
+                          </>
+                        ) : (
+                          <p className="text-3xl md:text-4xl font-bold">≈ {formatPrice(result.marketMedian)}</p>
+                        )}
                       </div>
                       <div className="text-center p-6 bg-primary/5 rounded-xl border-2 border-primary/20">
                         <p className="text-sm font-medium text-primary mb-2">💰 Рекомендуемая цена выкупа</p>
@@ -252,7 +262,9 @@ const SellModel = ({ modelName, slug, configs, totalListings, updatedLabel }: Se
                       {!result.manual && (
                         <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
                           <BarChart3 className="w-4 h-4" />
-                          <span>На основе {result.samplesCount} объявлений за последние 30 дней</span>
+                          <span>{result.approx
+                            ? `По ${result.samplesCount} объявлениям старше месяца — точную цену назовём по фото`
+                            : `На основе ${result.samplesCount} объявлений за последние 30 дней`}</span>
                         </div>
                       )}
                       <div className="bg-muted/50 p-4 rounded-lg text-xs text-muted-foreground">

@@ -16,6 +16,7 @@
 import type { AvitoPriceStat } from '@/types/avito-prices';
 import { loadAvitoPricesServer } from '@/lib/server-prices';
 import { modelToSlug } from '@/lib/model-slugs';
+import { freshestUpdate, medianRange } from '@/lib/sell-prices';
 import { PRICE_SLUG_REDIRECTS, PRICE_SLUGS_TO_INDEX } from '@/data/seo-redirects';
 
 export interface ModelConfig {
@@ -116,9 +117,11 @@ function toModelPrice(modelName: string, rows: AvitoPriceStat[]): ModelPrice {
       processor: r.processor || '',
       ram: r.ram,
       ssd: r.ssd,
-      minPrice: r.min_price,
+      // Границы конфигурации без одиночных выбросов: «до 704 000» при медиане
+      // 135 000 — это одно объявление, а не рынок. Выброс — 0, в таблице «—».
+      minPrice: r.min_price >= r.median_price * 0.5 ? r.min_price : 0,
       medianPrice: r.median_price,
-      maxPrice: r.max_price,
+      maxPrice: r.max_price <= r.median_price * 1.6 ? r.max_price : 0,
       samplesCount: r.samples_count,
     }))
     .sort((a, b) => a.ram - b.ram || a.ssd - b.ssd || a.processor.localeCompare(b.processor));
@@ -129,15 +132,18 @@ function toModelPrice(modelName: string, rows: AvitoPriceStat[]): ModelPrice {
   );
 
   const display = prettyModelName(modelName);
+  // «От–до» модели — по медианам конфигураций (задача 1.2): одиночные
+  // объявления-выбросы диапазон больше не растягивают.
+  const range = medianRange(medians);
 
   return {
     modelName,
     displayName: display,
     slug: modelToSlug(modelName),
     family: familyOf(display),
-    minPrice: mins.length ? Math.min(...mins) : 0,
+    minPrice: range.from || (mins.length ? Math.min(...mins) : 0),
     medianPrice: median(medians),
-    maxPrice: maxes.length ? Math.max(...maxes) : 0,
+    maxPrice: range.to || (maxes.length ? Math.max(...maxes) : 0),
     buyoutPrice: median(buyouts),
     samplesCount: rows.reduce((sum, r) => sum + (r.samples_count || 0), 0),
     updatedAt: latest,
@@ -199,10 +205,12 @@ export async function getPriceModelSlugs(): Promise<string[]> {
   return all.map((m) => m.slug);
 }
 
-/** Дата генерации снимка цен (для lastmod / priceValidUntil). */
+/** Дата последнего обновления цен — самая свежая строка базы, а не
+ *  generated_at: синк коллектора обновляет строки, но не generated_at
+ *  (задача 1.2: одна честная дата на /ceny и /sell). */
 export async function getPricesGeneratedAt(): Promise<string | undefined> {
   const data = await loadAvitoPricesServer();
-  return data?.generated_at;
+  return freshestUpdate(data?.stats || []) ?? data?.generated_at;
 }
 
 /** Модели, сгруппированные по семейству, в порядке FAMILY_ORDER. */

@@ -35,10 +35,15 @@ export default async function PopularBuyoutPrices(
             className="flex items-center justify-between border-b border-border/60 py-2 hover:text-primary"
           >
             <span>{modelShortName(r.name)}</span>
-            <span className="font-medium whitespace-nowrap">до {formatRub(r.maxBuyout)}</span>
+            <span className="font-medium whitespace-nowrap">{r.approx ? '≈ ' : ''}до {formatRub(r.maxBuyout)}</span>
           </Link>
         ))}
       </div>
+      {rows.some((r) => r.approx) && (
+        <p className="text-xs text-muted-foreground mt-3">
+          ≈ — ориентир по объявлениям старше месяца; точную сумму назовём по фото за 15 минут.
+        </p>
+      )}
       {allLink && (
         <p className="text-center mt-6">
           <Link href="/sell" className="text-primary underline">Все модели и калькулятор выкупа →</Link>
