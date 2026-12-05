@@ -21,7 +21,18 @@ const HEARTBEAT_MS = 5 * 60 * 1000;
 // background.js и помечает её адрес #bmcrawl. На ней шлём ВСЕ карточки
 // страницы (накопителю нужна свежая выборка, а не только новые лоты) и сами
 // не перезагружаемся — следующую страницу открывает сторож.
-const CRAWL = location.hash.indexOf("bmcrawl") !== -1;
+// Метку #bmcrawl Авито теряет при перенаправлении (например, со страницы 2,
+// которой нет), поэтому главный признак — ответ сторожа «это вкладка обхода».
+const CRAWL_HASH = location.hash.indexOf("bmcrawl") !== -1;
+function askIsCrawlTab() {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage({ type: "is_crawl_tab" }, (r) => {
+        void chrome.runtime.lastError; resolve(!!(r && r.crawl));
+      });
+    } catch (e) { resolve(false); }
+  });
+}
 
 function log(...a) { try { console.log("[BestMac]", ...a); } catch (e) {} }
 
@@ -105,7 +116,8 @@ function isGenuinelyEmpty() {
 function crawlReport(count, captcha) {
   try {
     chrome.runtime.sendMessage({ type: "crawl_page", count: count, captcha: captcha,
-                                 empty: isGenuinelyEmpty() }, () => { void chrome.runtime.lastError; });
+                                 empty: isGenuinelyEmpty(), url: location.href },
+                               () => { void chrome.runtime.lastError; });
   } catch (e) {}
 }
 
@@ -215,5 +227,7 @@ async function tick() {
 }
 
 // небольшой джиттер старта, чтобы 4 вкладки не били синхронно
-if (CRAWL) setTimeout(crawlTick, 2500 + Math.floor(Math.random() * 2000));
-else setTimeout(tick, 1500 + Math.floor(Math.random() * 4000));
+askIsCrawlTab().then((isCrawl) => {
+  if (isCrawl || CRAWL_HASH) setTimeout(crawlTick, 2500 + Math.floor(Math.random() * 2000));
+  else setTimeout(tick, 1500 + Math.floor(Math.random() * 4000));
+});

@@ -105,6 +105,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
 
     if (msg.type === "crawl_page") { await crawlPage(sender, msg); return sendResponse({ ok: true }); }
+    if (msg.type === "is_crawl_tab") {
+      const { crawl = null } = await get(["crawl"]);
+      const yes = !!(crawl && crawl.running && sender.tab && sender.tab.id === crawl.tabId);
+      return sendResponse({ crawl: yes });
+    }
     if (msg.type === "crawl_start")  return sendResponse(await crawlStart());
     if (msg.type === "crawl_stop")   { await crawlStop("остановлен вручную"); return sendResponse({ ok: true }); }
     if (msg.type === "crawl_resume") return sendResponse(await crawlResume());
@@ -384,6 +389,16 @@ async function crawlPage(sender, msg) {
     crawl.reason = "капча — решите её во вкладке обхода и нажмите «Продолжить»";
     await set({ crawl });
     await notifyCaptcha();
+    return;
+  }
+  // Просили страницу 2–3, а Авито вернул первую (такой страницы нет) — модель
+  // пройдена; карточки первой страницы уже засчитаны, повторно не считаем.
+  if (crawl.page > 1 && msg.url && !/[?&]p=\d+/.test(msg.url)) {
+    crawl.model += 1;
+    crawl.page = 1;
+    if (crawl.model >= crawl.queue.length) { await crawlFinish(crawl); return; }
+    await set({ crawl });
+    chrome.alarms.create(CRAWL_ALARM, { when: now() + 30000 + Math.floor(Math.random() * 30000) });
     return;
   }
   const count = msg.count | 0;
