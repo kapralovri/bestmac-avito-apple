@@ -345,6 +345,7 @@ class AvitoParser:
         self.listings_out: list[dict] = []
         # GST-72: True, если collect_listings хоть раз успешно загрузила страницу.
         self.last_navigate_ok = True
+        self.soft_blocks = 0   # пустые первые страницы подряд (блокировка IP)
 
     def _record_listing(self, model, processor, ram, ssd, it):
         """GST-61: сохраняет одно распознанное объявление с ссылкой для листингового фида."""
@@ -451,7 +452,14 @@ class AvitoParser:
             items = soup.select('[data-marker="item"]')
             logger.info(f"   📄 Стр. {page_num}: {len(items)} объявлений")
             if not items:
+                if page_num == 1 and not page_is_genuinely_empty(soup.get_text(" ", strip=True)):
+                    self.soft_blocks += 1
+                    logger.warning(f"   🚫 пустая страница без «ничего не найдено» — похоже на "
+                                   f"блокировку IP ({self.soft_blocks}/{SOFT_BLOCK_LIMIT})")
+                    if self.soft_blocks >= SOFT_BLOCK_LIMIT:
+                        raise SoftBlock("Авито не отдаёт объявления — блокировка IP")
                 break
+            self.soft_blocks = 0
 
             for item in items:
                 try:
@@ -738,6 +746,55 @@ def build_db(stats: list[dict], now: datetime = None) -> dict:
     return {k: (v[0] if len(v) == 1 else pick_winner(v, now)) for k, v in groups.items()}
 
 
+# ─── Защита базы от пустого прогона ─────────────────────────────────────────
+# 05.12.2026: ручной запуск с --clean удалил строки семейств ДО парсинга, Авито
+# отдал 0 объявлений (IP GitHub), и обрезанная база ушла в main: 67 строк из 249.
+# Правила: --clean чистит только после успешного сбора; пустой или подозрительно
+# маленький прогон базу не перезаписывает; пустую страницу без «ничего не
+# найдено» считаем блокировкой, а не пустой выдачей.
+TOO_FEW_SHARE = 0.2        # меньше 20% от прошлого объёма семейств — не верим
+CLEAN_MIN_SHARE = 0.5      # --clean только если собрали ≥ 50% строк семейства
+SOFT_BLOCK_LIMIT = 3       # столько пустых первых страниц подряд — прерываем прогон
+_GENUINE_EMPTY_RE = re.compile(r"ничего не (найдено|нашлось)|нет объявлений по", re.I)
+
+
+class SoftBlock(Exception):
+    """Авито отдаёт страницы без объявлений и без капчи — блокировка IP."""
+
+
+def page_is_genuinely_empty(text: str) -> bool:
+    """Пустая выдача, которую Авито подписывает сам («ничего не найдено»)."""
+    return bool(_GENUINE_EMPTY_RE.search(text or ""))
+
+
+def run_verdict(run_listings: int, prev_listings: int) -> str:
+    """ok | empty | too_few — можно ли записывать результат прогона в базу.
+    prev_listings — объявлений в базе по тем же семействам до прогона."""
+    if run_listings <= 0:
+        return "empty"
+    if prev_listings > 0 and run_listings < prev_listings * TOO_FEW_SHARE:
+        return "too_few"
+    return "ok"
+
+
+def apply_clean(db: dict, new_stats: list[dict], target_tabs: list) -> None:
+    """--clean после сбора: по каждому семейству удаляет строки, которых нет в
+    новом сборе, — только если собрано не меньше CLEAN_MIN_SHARE его строк.
+    Иначе старые строки остаются (лучше старая цена, чем пустая страница)."""
+    fresh_keys = {db_key(s) for s in new_stats}
+    for fam in target_tabs:
+        old = [k for k, v in db.items() if v.get("family") == fam]
+        got = sum(1 for k in old if k in fresh_keys) + sum(
+            1 for s in new_stats if s.get("family") == fam and db_key(s) not in db)
+        if not old or got < len(old) * CLEAN_MIN_SHARE:
+            logger.warning(f"🧹 --clean для «{fam}» пропущен: собрано {got} из {len(old)} строк")
+            continue
+        removed = [k for k in old if k not in fresh_keys]
+        for k in removed:
+            db.pop(k, None)
+        logger.info(f"🧹 --clean «{fam}»: удалено {len(removed)} несобранных строк")
+
+
 def merge_into_db(
     db: dict, new_stats: list[dict]
 ) -> tuple[int, int]:
@@ -939,18 +996,53 @@ def main():
     models_url_map = load_models_url_map()
     logger.info(f"🗺  models-config.json: {len(models_url_map)} моделей загружено")
 
-    # Если --clean — удаляем записи обрабатываемых семейств
-    if args.clean:
-        before = len(db)
-        db = {k: v for k, v in db.items() if v.get("family") not in target_tabs}
-        logger.info(f"🧹 --clean: удалено {before - len(db)} записей семейств {target_tabs}")
+    # Объём базы по этим семействам ДО прогона — мерка «подозрительно мало»
+    prev_listings = sum(v.get("samples_count", 0) for v in db.values()
+                        if v.get("family") in target_tabs)
+    blocked = False
 
     # Парсим
     new_stats: list[dict] = []
     with sync_playwright() as pw:
         ap_obj = AvitoParser(pw)
         ap_obj.warmup()
+        try:
+            _parse_tabs(ap_obj, target_tabs, tabs_cfg, models_url_map, catalog, args, deadline, new_stats)
+        except SoftBlock as e:
+            blocked = True
+            logger.error(f"🚫 Прогон прерван: {e}")
+        ap_obj.close()
 
+    run_listings = sum(s.get("samples_count", 0) for s in new_stats)
+    verdict = run_verdict(run_listings, prev_listings)
+    if blocked or verdict != "ok":
+        reason = ("блокировка IP Авито" if blocked else
+                  "0 объявлений" if verdict == "empty" else
+                  f"подозрительно мало: {run_listings} из ~{prev_listings}")
+        logger.error(f"⛔ База НЕ перезаписана: {reason}. Прошлые данные сохранены.")
+        try:
+            run_canary(prices=existing, run_listings=run_listings, tab=args.tab,
+                       context_note=f"База не перезаписана: {reason}", logger=logger)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"⚠️ Канарейка упала (не критично): {e}")
+        sys.exit(3)   # шаг «Commit and push» в workflow не выполнится
+
+    if args.clean:
+        apply_clean(db, new_stats, target_tabs)
+
+    # Мержим в БД
+    new_count, updated_count = merge_into_db(db, new_stats)
+    final_stats = sorted(db.values(),
+                         key=lambda s: (s.get("family", ""), s["model_name"],
+                                        s["processor"], s["ram"], s["ssd"]))
+    total_listings = sum(s.get("samples_count", 0) for s in final_stats)
+    _write_outputs_and_report(ap_obj, db, final_stats, total_listings, run_listings,
+                              new_stats, new_count, updated_count, tabs_cfg, catalog, args)
+
+
+def _parse_tabs(ap_obj, target_tabs, tabs_cfg, models_url_map, catalog, args, deadline, new_stats):
+    """Обход вкладок: дописывает собранные строки в new_stats. SoftBlock — наверх."""
+    if True:
         for tab_name in target_tabs:
             tab = tabs_cfg[tab_name]
             mode = tab["mode"]
@@ -996,6 +1088,8 @@ def main():
                             stat = build_stat(m, p, r, s, tab_name, prices,
                                               entry_match.get("buyout_price", 0))
                             new_stats.append(stat)
+                    except SoftBlock:
+                        raise
                     except Exception as e:
                         logger.error(f"   ❌ {model_name}: {e}")
                         continue
@@ -1012,25 +1106,19 @@ def main():
                         tab_groups.append(ap_obj.parse_discovery(
                             entry, tab_name, args.max_pages, exclude_intel
                         ))
+                    except SoftBlock:
+                        raise
                     except Exception as e:
                         logger.error(f"   ❌ {entry['model']}: {e}")
                         continue
                 # GST-77: одна строка на реальную конфигурацию по всем вкладкам семейства
                 new_stats.extend(discovery_stats(tab_groups, tab_name, catalog))
 
-        ap_obj.close()
 
-    # Мержим в БД
-    new_count, updated_count = merge_into_db(db, new_stats)
-    final_stats = sorted(db.values(),
-                         key=lambda s: (s.get("family", ""), s["model_name"],
-                                        s["processor"], s["ram"], s["ssd"]))
-    total_listings = sum(s.get("samples_count", 0) for s in final_stats)
-    # Листинги, собранные ИМЕННО этим прогоном (до merge со старой БД).
-    # Именно 0 здесь — сигнал сломанных селекторов/капчи; total_listings по всей
-    # БД это скрывает, т.к. merge сохраняет семейства прошлых прогонов (GST-9).
-    run_listings = sum(s.get("samples_count", 0) for s in new_stats)
-
+def _write_outputs_and_report(ap_obj, db, final_stats, total_listings, run_listings,
+                              new_stats, new_count, updated_count, tabs_cfg, catalog, args):
+    """Пишет базу, опции фронта и лоты; печатает итоги; канарейка. Зовётся только
+    для прогона, прошедшего проверку run_verdict."""
     prices_payload = {
         "generated_at":   datetime.now().strftime("%Y-%m-%d %H:%M"),
         "total_listings": total_listings,

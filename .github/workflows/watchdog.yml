@@ -1,0 +1,19 @@
+name: Watchdog (свежесть цен и приём карточек)
+
+# Внешний сторож: живёт на GitHub, не на VPS. В ноябре 2026 VPS погиб, и его
+# собственный алерт о старой базе замолчал вместе с ним — цены простояли месяц.
+on:
+  schedule:
+    - cron: '0 6 * * *'   # 09:00 МСК
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check price DB freshness and intake health
+        env:
+          TELEGRAM_NOTIFY_URL: ${{ secrets.TELEGRAM_NOTIFY_URL }}
+        run: python3 scripts/common/watchdog.py
