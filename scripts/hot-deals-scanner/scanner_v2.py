@@ -29,7 +29,7 @@ import hashlib
 import urllib3
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urlsplit, urljoin
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
@@ -665,6 +665,16 @@ def score_deal(price, stats, buyout, condition, is_private, is_moscow,
 def is_moscow(location):
     loc = location.lower()
     return any(m in loc for m in MOSCOW_MARKERS)
+
+
+def is_moscow_source(source_url):
+    """Карточка пришла со страницы московской выдачи (moskva_i_mo или moskva) —
+    так обход цен узнаётся надёжно, даже если Авито переписал адрес страницы."""
+    try:
+        path = urlsplit(source_url or '').path
+    except ValueError:
+        return False
+    return path.startswith('/moskva_i_mo/') or path.startswith('/moskva/')
 
 
 # В всероссийской выдаче Авито дописывает город в конец заголовка: «… в Казани»
@@ -2079,7 +2089,8 @@ class AvitoScannerV2:
                 # Цену берём даже у уже виденного объявления — накопителю важна
                 # свежая выборка, а не только новые лоты.
                 src_norm = normalize_url(card.get('source_url') or '') if self.crawl_keys else None
-                is_crawl = bool(src_norm) and src_norm[1] in self.crawl_keys
+                is_crawl = ((bool(src_norm) and src_norm[1] in self.crawl_keys)
+                            or is_moscow_source(card.get('source_url') or ''))
                 if url in self.seen and not is_crawl:
                     continue
                 L = {'url': url, 'raw_url': raw_url, 'title': card.get('title', ''),

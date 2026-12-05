@@ -1181,6 +1181,19 @@ check("записи без ссылки (старый формат) по-пре�
 _svC.RAW_PRICES_FILE = _prevRaw
 
 
+# ─── 28. Москва в заголовке в любом падеже; обход узнаётся по пути страницы ──
+print("\n[28] Москва и обход по пути")
+import scanner_v2 as _svM
+check("«в Москве» — Москва", _svM.is_moscow(_svM.title_city("MacBook Air 13 M2 в Москве") or ""))
+check("«Москвы» — Москва", _svM.is_moscow("Москвы"))
+check("Казань — не Москва", not _svM.is_moscow(_svM.title_city("MacBook Air 13 M2 в Казани") or ""))
+check("страница moskva_i_mo — московская выдача",
+      _svM.is_moscow_source("https://www.avito.ru/moskva_i_mo/noutbuki/noutbuki/applemacbook_pro_16_2024-ASgB?f=X&s=104"))
+check("страница moskva — московская выдача", _svM.is_moscow_source("https://www.avito.ru/moskva/noutbuki?q=macbook"))
+check("вся Россия — не московская", not _svM.is_moscow_source("https://www.avito.ru/all/noutbuki?q=macbook&s=104"))
+check("пустой адрес — нет", not _svM.is_moscow_source(""))
+
+
 # ─── Итог ────────────────────────────────────────────────────────────────────
 print()
 if _fails:
