@@ -73,6 +73,20 @@ def run():
     wf.write_text('{битый', encoding='utf-8')
     assert server._watch_urls() == []
 
+    # обход цен по кнопке: ссылки моделей из models-config.json; отметка «обход закончен»
+    mc = Path(tempfile.mkdtemp()) / 'models-config.json'
+    server.MODELS_CONFIG = mc
+    assert server._crawl_urls() == []
+    mc.write_text(json.dumps({'entries': [
+        {'url': 'https://www.avito.ru/moskva_i_mo/noutbuki/a?cd=1&f=X&q=macbook'},
+        {'url': 'https://www.avito.ru/moskva_i_mo/noutbuki/a?f=X&q=macbook'}, {}]}), encoding='utf-8')
+    cu = server._crawl_urls()
+    assert len(cu) == 1 and 's=104' in cu[0] and 'cd=' not in cu[0], cu
+    flag = Path(tempfile.mkdtemp()) / 'crawl-done.flag'
+    server.CRAWL_FLAG = flag
+    server._mark_crawl_done()
+    assert flag.exists() and flag.read_text().strip().isdigit()
+
     print('✅ intake _append тесты прошли')
 
 

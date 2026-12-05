@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
   const cors = corsHeaders(req.headers.get('origin'));
   // Тело читаем как текст и парсим вручную: расширение может слать content-type
   // text/plain (простой запрос), поэтому не полагаемся на req.json().
-  let body: { cards?: unknown; source_url?: unknown };
+  let body: { cards?: unknown; source_url?: unknown; crawl_done?: unknown };
   try {
     const raw = await req.text();
     body = raw ? JSON.parse(raw) : {};
@@ -74,7 +74,8 @@ export async function POST(req: NextRequest) {
     const r = await fetch(vps, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-intake-token': token },
-      body: JSON.stringify({ cards, source_url: sourceUrl }),
+      // crawl_done — обход цен по кнопке закончен: VPS сразу запустит синк базы
+      body: JSON.stringify({ cards, source_url: sourceUrl, crawl_done: body.crawl_done === true }),
       signal: AbortSignal.timeout(10000),
     });
     const j = await r.json().catch(() => ({ ok: true }));

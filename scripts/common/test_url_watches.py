@@ -108,6 +108,15 @@ t2 = alert_text(make_watch(chat_id=1, url="https://www.avito.ru/moskva/kvartiry?
                 {"url": "https://www.avito.ru/k/1", "title": "2-к", "price": 100})
 check("не машина — 🔎", t2.startswith("🔎"))
 
+print("\n[7] Ссылки обхода цен из models-config.json")
+from common.url_watches import crawl_targets
+_entries = [{"url": "https://www.avito.ru/moskva_i_mo/noutbuki/a?cd=1&f=X&localPriority=0&q=macbook"},
+            {"url": "https://www.avito.ru/moskva_i_mo/noutbuki/a?f=X&q=macbook&cd=1"},
+            {"url": ""}, {"url": "https://auto.ru/x"}, {}]
+_ct = crawl_targets(_entries)
+check("одна ссылка на модель (дубли и мусор отброшены)", len(_ct) == 1)
+check("сортировка по дате, без служебных параметров", "s=104" in _ct[0] and "cd=" not in _ct[0])
+
 print()
 if _fails:
     print(f"❌ ПРОВАЛЕНО {len(_fails)}: " + "; ".join(_fails))

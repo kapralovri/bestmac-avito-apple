@@ -17,6 +17,11 @@ const SEEN_KEY = "bm_seen_urls";
 // а сканер-резерв просыпался и жёг капчу на пустом месте. Пустой POST сервер
 // засчитывает как признак жизни (last_at обновляется на любом запросе).
 const HEARTBEAT_MS = 5 * 60 * 1000;
+// Обход цен по кнопке (docs/night-crawl.md): вкладку обхода ведёт сторож в
+// background.js и помечает её адрес #bmcrawl. На ней шлём ВСЕ карточки
+// страницы (накопителю нужна свежая выборка, а не только новые лоты) и сами
+// не перезагружаемся — следующую страницу открывает сторож.
+const CRAWL = location.hash.indexOf("bmcrawl") !== -1;
 
 function log(...a) { try { console.log("[BestMac]", ...a); } catch (e) {} }
 
@@ -38,6 +43,7 @@ async function rememberWatches(resp) {
   try {
     const j = await resp.clone().json();
     if (j && Array.isArray(j.watches)) storageSet({ watchUrls: j.watches.slice(0, 10) });
+    if (j && Array.isArray(j.crawl)) storageSet({ crawlUrls: j.crawl.slice(0, 100) });
   } catch (e) { /* не JSON — не наше дело */ }
 }
 
@@ -85,6 +91,44 @@ function scrapeCards() {
     if (url && price) out.push({ url, title, price, date });
   });
   return out;
+}
+
+// Пустая выдача, которую Авито подписывает сам. Пустая страница БЕЗ такой
+// подписи на вкладке обхода — признак блокировки, а не отсутствия объявлений.
+function isGenuinelyEmpty() {
+  try {
+    const t = (document.body && document.body.innerText || "").toLowerCase();
+    return t.includes("ничего не найдено") || t.includes("ничего не нашлось");
+  } catch (e) { return false; }
+}
+
+function crawlReport(count, captcha) {
+  try {
+    chrome.runtime.sendMessage({ type: "crawl_page", count: count, captcha: captcha,
+                                 empty: isGenuinelyEmpty() }, () => { void chrome.runtime.lastError; });
+  } catch (e) {}
+}
+
+async function crawlTick() {
+  let scraped = [];
+  const captcha = isCaptchaPage();
+  if (!captcha) {
+    scraped = scrapeCards();
+    const cfg = await storageGet(["endpoint", "token"]);
+    if (cfg.token && scraped.length) {
+      try {
+        const resp = await fetch(cfg.endpoint || DEFAULT_ENDPOINT, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-intake-token": cfg.token },
+          body: JSON.stringify({ cards: scraped, source_url: location.href }),
+        });
+        rememberWatches(resp);
+        storageSet({ lastAt: Date.now(), lastPostAt: Date.now(),
+                     lastError: resp.ok ? "" : "обход: HTTP " + resp.status });
+      } catch (e) { storageSet({ lastError: "обход: сеть/CORS", lastAt: Date.now() }); }
+    }
+  }
+  crawlReport(scraped.length, captcha);
 }
 
 function scheduleReload() {
@@ -171,4 +215,5 @@ async function tick() {
 }
 
 // небольшой джиттер старта, чтобы 4 вкладки не били синхронно
-setTimeout(tick, 1500 + Math.floor(Math.random() * 4000));
+if (CRAWL) setTimeout(crawlTick, 2500 + Math.floor(Math.random() * 2000));
+else setTimeout(tick, 1500 + Math.floor(Math.random() * 4000));

@@ -201,3 +201,16 @@ def rate_warn_text(watch: dict) -> str:
     return (f"⚠️ Фильтр «{html.escape(watch.get('label') or '')}» слишком широкий: "
             f"больше {RATE_PER_HOUR} новых объявлений за час. Присылаю первые "
             f"{RATE_PER_HOUR} в час — сузьте фильтр на Авито и пришлите ссылку заново.")
+
+
+def crawl_targets(entries: list) -> list:
+    """Ссылки обхода цен (кнопка «Обновить цены» в расширении) из
+    models-config.json: каноническая ссылка на модель, без дублей и мусора."""
+    out, keys = [], set()
+    for e in entries or []:
+        norm = normalize_url((e or {}).get('url') or '') if isinstance(e, dict) else None
+        if norm is None or norm[1] in keys:
+            continue
+        keys.add(norm[1])
+        out.append(norm[0])
+    return out
