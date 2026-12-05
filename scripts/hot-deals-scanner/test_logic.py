@@ -1126,6 +1126,61 @@ _s4.process_cards([{'url': 'https://www.avito.ru/a/late', 'title': 'Camry', 'pri
 check("удалённый ботом фильтр не воскрешён", _loadW(_wfile) == {})
 
 
+# ─── 27. Обход цен по кнопке: карточки идут в накопитель как московские ─────
+print("\n[27] Обход цен")
+import scanner_v2 as _svC
+_svC.time.sleep = lambda *a, **k: None
+_svC.URL_WATCHES_FILE = Path(_tmpR.mkdtemp()) / 'none.json'
+_CRAWL = "https://www.avito.ru/moskva_i_mo/noutbuki/noutbuki/applemacbook_air_13_2022_m2-ASgB?cd=1&f=ASgB&q=macbook"
+
+def _mk_crawl():
+    sc = _svC.AvitoScannerV2(None)
+    sc.seen = set()
+    sc.crawl_keys = _svC.crawl_keys_from([{"url": _CRAWL}])
+    for n in ('_start_browser', '_warmup', '_close', '_save_seen'):
+        setattr(sc, n, lambda *a, **k: None)
+    sc._write_proc_stats = lambda *a: None
+    sc._market_for = lambda cfg, comps: (None, None)
+    got = {}
+    sc._accumulate_raw = lambda batch: got.update(batch)
+    return sc, got
+
+_scC, _gotC = _mk_crawl()
+_scC.seen.add('https://www.avito.ru/moskva/noutbuki/air_m2_seen')
+_scC.process_cards([
+    {'url': 'https://www.avito.ru/moskva/noutbuki/air_m2_1', 'title': 'MacBook Air 13 M2 8/256', 'price': 60000,
+     'source_url': _CRAWL.replace('cd=1', 'cd=1&s=104') + '#bmcrawl'},
+    {'url': 'https://www.avito.ru/moskva/noutbuki/air_m2_seen', 'title': 'MacBook Air 13 M2 8/256', 'price': 61000,
+     'source_url': _CRAWL + '&s=104'},
+    {'url': 'https://www.avito.ru/kazan/noutbuki/air_m2_x', 'title': 'MacBook Air 13 M2 8/256', 'price': 59000,
+     'source_url': 'https://www.avito.ru/all/noutbuki?q=macbook&s=104'},
+])
+_entries = [e for v in _gotC.values() for e in v]
+_byurl = {e[3]: e for e in _entries if len(e) > 3}
+check("карточка обхода — в накопителе как московская",
+      _byurl.get('https://www.avito.ru/moskva/noutbuki/air_m2_1', [0, 0, None])[2] == 1)
+check("уже виденное объявление из обхода тоже идёт в накопитель",
+      'https://www.avito.ru/moskva/noutbuki/air_m2_seen' in _byurl)
+check("обычная карточка без города — как раньше, регион неизвестен",
+      _byurl.get('https://www.avito.ru/kazan/noutbuki/air_m2_x', [0, 0, 'x'])[2] is None)
+
+# одно объявление — одна запись в накопителе: повторный обход обновляет, а не множит
+_rawf27 = Path(_tmpR.mkdtemp()) / 'raw27.json'
+_prevRaw = _svC.RAW_PRICES_FILE
+_svC.RAW_PRICES_FILE = _rawf27
+_s27 = _svC.AvitoScannerV2(None)
+_k27 = "('MacBook Air', 'M2', 'base', 13, 8, 256)"
+_s27._accumulate_raw({_k27: [[60000, 100, 1, 'u1']]})
+_s27._accumulate_raw({_k27: [[58000, 200, 1, 'u1'], [61000, 200, 1, 'u2']]})
+_st27 = _json.loads(_rawf27.read_text(encoding='utf-8'))[_k27]
+check("повтор объявления обновил запись, а не добавил вторую",
+      len(_st27) == 2 and [e for e in _st27 if e[3] == 'u1'][0][:2] == [58000, 200])
+_s27._accumulate_raw({_k27: [[50000, 300, None]]})
+check("записи без ссылки (старый формат) по-прежнему добавляются",
+      len(_json.loads(_rawf27.read_text(encoding='utf-8'))[_k27]) == 3)
+_svC.RAW_PRICES_FILE = _prevRaw
+
+
 # ─── Итог ────────────────────────────────────────────────────────────────────
 print()
 if _fails:

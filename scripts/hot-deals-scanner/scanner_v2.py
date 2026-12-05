@@ -42,8 +42,29 @@ from common.price_identity import config_key, row_identity
 from common.subscriptions import load_subscriptions, find_matches, record_hits
 from common.url_watches import (
     URL_WATCHES_FILE, load_watches, save_watches, find_watch, decide, merge_state,
-    alert_text as watch_alert_text, rate_warn_text,
+    alert_text as watch_alert_text, rate_warn_text, normalize_url,
 )
+
+# Обход цен по кнопке в расширении (docs/night-crawl.md): ссылки моделей — Москва
+MODELS_CONFIG_FILE = Path(os.environ.get('MODELS_CONFIG_PATH', 'public/data/models-config.json'))
+
+
+def crawl_keys_from(entries) -> set:
+    """Ключи вкладок обхода цен — по ним карточка из обхода узнаётся по source_url."""
+    keys = set()
+    for e in entries or []:
+        norm = normalize_url((e or {}).get('url') or '') if isinstance(e, dict) else None
+        if norm:
+            keys.add(norm[1])
+    return keys
+
+
+def _load_crawl_keys() -> set:
+    try:
+        return crawl_keys_from(json.loads(MODELS_CONFIG_FILE.read_text(encoding='utf-8')).get('entries'))
+    except (OSError, ValueError, AttributeError):
+        return set()
+
 from common.market import robust_stats, assess_deal, MarketStats, resale_profit, fake_signals
 from common.negotiator import motivation_score, MotivationReport
 from common.ai_review import review_lot, format_block
@@ -658,8 +679,11 @@ def title_city(title):
 
 
 def _norm_raw_entry(e, now_ts=None):
-    """Запись накопителя → [цена, unix_ts, москва(1/0/None)].
+    """Запись накопителя → [цена, unix_ts, москва(1/0/None)] или с 4-м полем —
+    ссылкой на объявление (для дедупа повторных обходов).
     Легаси-формат (голое число) получает текущее время и неизвестный регион."""
+    if isinstance(e, list) and len(e) >= 4 and e[3]:
+        return [int(e[0]), int(e[1]), e[2], str(e[3])]
     if isinstance(e, list) and len(e) >= 3:
         return [int(e[0]), int(e[1]), e[2]]
     return [int(e[0] if isinstance(e, list) else e), int(now_ts or time.time()), None]
@@ -687,6 +711,7 @@ class AvitoScannerV2:
         self.page = None
         # Разбор DeepSeek: None — настоящий вызов (ключ DEEPSEEK_API_KEY), в тестах — заглушка.
         self.ai_call = None
+        self.crawl_keys = _load_crawl_keys()
 
         # База цен — фолбэк рыночной медианы и выкупа, когда живых сопоставимых мало.
         # Индексируем по live_key через тот же классификатор: надёжнее точной сверки
@@ -2048,7 +2073,14 @@ class AvitoScannerV2:
                     continue
                 raw_url = card.get('url') or ''
                 url = clean_url(raw_url)
-                if not url or not card.get('price') or url in self.seen:
+                if not url or not card.get('price'):
+                    continue
+                # Обход цен: ссылки моделей московские, а город в заголовке не пишут.
+                # Цену берём даже у уже виденного объявления — накопителю важна
+                # свежая выборка, а не только новые лоты.
+                src_norm = normalize_url(card.get('source_url') or '') if self.crawl_keys else None
+                is_crawl = bool(src_norm) and src_norm[1] in self.crawl_keys
+                if url in self.seen and not is_crawl:
                     continue
                 L = {'url': url, 'raw_url': raw_url, 'title': card.get('title', ''),
                      'snippet': '', 'price': int(card['price']),
@@ -2060,9 +2092,11 @@ class AvitoScannerV2:
                 # Копим цену по конфигу (все валидные б/у лоты, без троттлинга):
                 # [цена, время, москва] — для модальной и автосинка базы
                 loc = title_city(L['title'])
-                msk = 1 if (loc and is_moscow(loc)) else (0 if loc else None)
+                msk = 1 if is_crawl else (1 if (loc and is_moscow(loc)) else (0 if loc else None))
                 raw_batch.setdefault(str(live_key(cfg)), []).append(
-                    [L['price'], int(time.time()), msk])
+                    [L['price'], int(time.time()), msk, url])
+                if url in self.seen:
+                    continue   # обход: цену взяли, лот уже оценивали раньше
                 # GST-73: подписка владельца проверяется ДО рыночных гейтов.
                 # «Нужная модель по моей цене» — его собственный критерий, и он
                 # не обязан совпадать с выгодой относительно медианы; лот может
@@ -2141,7 +2175,16 @@ class AvitoScannerV2:
         for key, entries in raw_batch.items():
             cur = store.get(key) if isinstance(store.get(key), list) else []
             cur = [_norm_raw_entry(e, now_ts) for e in cur]   # миграция легаси-чисел
-            cur.extend(_norm_raw_entry(e, now_ts) for e in entries)
+            # Одно объявление — одна запись: повторный обход обновляет цену и время
+            pos = {e[3]: i for i, e in enumerate(cur) if len(e) > 3 and e[3]}
+            for e in (_norm_raw_entry(x, now_ts) for x in entries):
+                u = e[3] if len(e) > 3 else None
+                if u and u in pos:
+                    cur[pos[u]] = e
+                else:
+                    if u:
+                        pos[u] = len(cur)
+                    cur.append(e)
             store[key] = cur[-RAW_CAP:]
         try:
             RAW_PRICES_FILE.parent.mkdir(parents=True, exist_ok=True)

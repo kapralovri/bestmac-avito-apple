@@ -20,6 +20,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # scripts/
+from common.url_watches import crawl_targets  # noqa: E402
+
 PORT = int(os.environ.get('INTAKE_PORT', '8787'))
 HOST = os.environ.get('INTAKE_HOST', '127.0.0.1')  # за Caddy-TLS на localhost; токен обязателен
 TOKEN = os.environ.get('INTAKE_TOKEN', '')
@@ -28,6 +31,10 @@ STATS = Path(os.environ.get('INTAKE_STATS_PATH', 'public/data/intake-stats.json'
 # Фильтры Авито из бота (/filter): их URL отдаём расширению в ответе, чтобы оно
 # само открыло вкладку на каждый фильтр (docs/avito-filter-watch.md).
 URL_WATCHES = Path(os.environ.get('URL_WATCHES_PATH', 'public/data/url-watches.json'))
+# Обход цен по кнопке в расширении (docs/night-crawl.md): ссылки моделей и флаг
+# «обход закончен» — по нему systemd (bestmac-crawl-sync.path) сразу запускает синк.
+MODELS_CONFIG = Path(os.environ.get('MODELS_CONFIG_PATH', 'public/data/models-config.json'))
+CRAWL_FLAG = Path(os.environ.get('CRAWL_FLAG_PATH', 'public/data/crawl-done.flag'))
 MAX_CARDS = 3000
 MAX_BODY = 2 * 1024 * 1024   # 2 МБ — защита от раздувания памяти
 
@@ -43,6 +50,19 @@ def _watch_urls():
         return []
     return [w['url'] for w in data.values()
             if isinstance(w, dict) and isinstance(w.get('url'), str) and w['url']]
+
+
+def _crawl_urls():
+    """Ссылки моделей для обхода цен; нет файла или битый — пустой список."""
+    try:
+        return crawl_targets(json.loads(MODELS_CONFIG.read_text(encoding='utf-8')).get('entries'))
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def _mark_crawl_done():
+    CRAWL_FLAG.parent.mkdir(parents=True, exist_ok=True)
+    CRAWL_FLAG.write_text(str(int(time.time())), encoding='utf-8')
 
 
 def _bump_stats(n_received, n_added):
@@ -143,6 +163,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n) or b'{}')
             cards = data.get('cards') or []
             source_url = data.get('source_url') or ''
+            crawl_done = data.get('crawl_done') is True
         except Exception:
             return self._send(400, {'ok': False, 'error': 'json'})
         card_list = cards if isinstance(cards, list) else []
@@ -152,7 +173,10 @@ class Handler(BaseHTTPRequestHandler):
                 _bump_stats(len(card_list), added)
             except Exception:
                 pass
-        self._send(200, {'ok': True, 'added': added, 'watches': _watch_urls()})
+            if crawl_done:
+                _mark_crawl_done()
+        self._send(200, {'ok': True, 'added': added, 'watches': _watch_urls(),
+                         'crawl': _crawl_urls()})
 
     def do_GET(self):  # healthcheck
         self._send(200, {'ok': True, 'service': 'bestmac-intake'})

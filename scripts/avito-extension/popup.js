@@ -63,8 +63,43 @@ async function renderTabs() {
   $("tabs").innerHTML = "<small>" + rows.join("<br>") + "</small>";
 }
 
+// Обход цен по кнопке: прогресс из storage (его ведёт сторож в background.js)
+async function renderCrawl() {
+  const c = await send({ type: "crawl_state" });
+  let text = "Обход ещё не запускали";
+  if (c && c.queue) {
+    const total = c.queue.length;
+    const done = Math.min(c.model, total);
+    if (c.running && c.paused) {
+      text = `⏸ Пауза на модели ${done + 1}/${total}: <span class="err">${c.reason}</span>`;
+    } else if (c.running) {
+      text = `⏳ Идёт: модель ${done + 1}/${total}, стр. ${c.page}, собрано карточек ${c.cards}`;
+    } else if (c.finishedAt) {
+      text = `✅ Последний обход: ${new Date(c.finishedAt).toLocaleString("ru")} — ${total} моделей, ` +
+             `${c.cards} карточек. База на сайте обновится в течение нескольких минут.`;
+    } else if (c.reason) {
+      text = `⏹ ${c.reason} (дошли до модели ${done}/${total})`;
+    }
+  }
+  $("crawl").innerHTML = `<small>${text}</small>`;
+}
+
 render();
+renderCrawl();
 setInterval(renderTabs, 5000);
+setInterval(renderCrawl, 5000);
+
+$("crawlStart").onclick = async () => {
+  const r = await send({ type: "crawl_start" });
+  $("crawl").innerHTML = r.ok ? `<small>⏳ Обход запущен: ${r.total} моделей</small>`
+                              : `<small class="err">⚠️ ${r.error || "не запустился"}</small>`;
+};
+$("crawlResume").onclick = async () => {
+  const r = await send({ type: "crawl_resume" });
+  if (!r.ok) $("crawl").innerHTML = `<small class="err">⚠️ ${r.error}</small>`;
+  renderCrawl();
+};
+$("crawlStop").onclick = async () => { await send({ type: "crawl_stop" }); renderCrawl(); };
 
 $("save").onclick = () => {
   chrome.storage.local.set(

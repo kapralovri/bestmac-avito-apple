@@ -227,6 +227,63 @@ else
 fi
 
 echo
+# ── Бот-оценщик с сайта (@thebestmac_bot): всегда онлайн ──
+write_unit bestmac-quote.service <<EOF
+[Unit]
+Description=BestMac quote bot (@thebestmac_bot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$RUN_USER
+WorkingDirectory=$REPO_DIR
+ExecStart=$PYTHON scripts/quote-bot/bot.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# ── Синк базы цен из накопителя коллектора → GitHub (нужен deploy-ключ с записью) ──
+write_unit bestmac-sync.service <<EOF
+[Unit]
+Description=BestMac price sync from collector -> GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=$REPO_DIR
+ExecStart=$REPO_DIR/scripts/price-sync/run_sync.sh
+EOF
+
+write_unit bestmac-sync.timer <<EOF
+[Unit]
+Description=BestMac price sync daily at 05:10
+
+[Timer]
+OnCalendar=*-*-* 05:10:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+# ── Обход цен по кнопке в расширении закончен → синк сразу (docs/night-crawl.md) ──
+write_unit bestmac-crawl-sync.path <<EOF
+[Unit]
+Description=Run BestMac price sync right after a price crawl from the extension
+
+[Path]
+PathModified=$REPO_DIR/public/data/crawl-done.flag
+Unit=bestmac-sync.service
+
+[Install]
+WantedBy=paths.target
+EOF
+
 echo "🔄 Перезагружаю systemd и включаю сервисы..."
 $SUDO systemctl daemon-reload
 $SUDO systemctl enable --now bestmac-bot.service
@@ -235,6 +292,9 @@ $SUDO systemctl enable --now bestmac-digest.timer
 $SUDO systemctl enable --now bestmac-intake.service
 $SUDO systemctl enable --now bestmac-intake-proc.timer
 [ -n "$SOURCING_EXEC" ] && $SUDO systemctl enable --now bestmac-sourcing.timer
+$SUDO systemctl enable --now bestmac-quote.service
+$SUDO systemctl enable --now bestmac-sync.timer
+$SUDO systemctl enable --now bestmac-crawl-sync.path
 
 # ── GST-60: первый живой сигнал прямо при деплое (не ждать таймера в 09:30) ──
 # Основатель дал добро «выполнить при деплое». Таймер выше пошлёт дайджест лишь

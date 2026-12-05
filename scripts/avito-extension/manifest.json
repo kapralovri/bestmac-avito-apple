@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BestMac Avito Collector",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "description": "Собирает новые объявления Mac и фильтров из бота с Avito (на домашнем браузере) и шлёт на BestMac.",
   "permissions": [
     "storage",

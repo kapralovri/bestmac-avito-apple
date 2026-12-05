@@ -104,6 +104,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return sendResponse({ ok: true });
     }
 
+    if (msg.type === "crawl_page") { await crawlPage(sender, msg); return sendResponse({ ok: true }); }
+    if (msg.type === "crawl_start")  return sendResponse(await crawlStart());
+    if (msg.type === "crawl_stop")   { await crawlStop("остановлен вручную"); return sendResponse({ ok: true }); }
+    if (msg.type === "crawl_resume") return sendResponse(await crawlResume());
+    if (msg.type === "crawl_state")  { const { crawl = null } = await get(["crawl"]); return sendResponse(crawl || {}); }
+
     if (msg.type === "start") { await start(); return sendResponse({ ok: true }); }
     if (msg.type === "stop")  { await stop();  return sendResponse({ ok: true }); }
     if (msg.type === "state") return sendResponse(await state());
@@ -177,7 +183,10 @@ async function state() {
 }
 
 // ─── Сторож ──────────────────────────────────────────────────────────────────
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) watchdog(); });
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name === ALARM) watchdog();
+  if (a.name === CRAWL_ALARM) crawlNext();
+});
 
 async function watchdog() {
   const { monitoring = false, monitors = {}, beats = {} } = await get(
@@ -186,6 +195,7 @@ async function watchdog() {
   // Вкладки из бота сторожим всегда: их могли открыть, ни разу не нажав
   // «Запустить мониторинг», и тогда ранний выход оставил бы их без присмотра.
   if (!monitoring) {
+    await crawlWatch();
     const healedAdopted = await watchAdopted(beats) + await watchFilters(beats);
     await set({ lastWatchdogAt: now(), lastHealed: healedAdopted });
     return;
@@ -229,6 +239,7 @@ async function watchdog() {
 
   healed += await watchAdopted(beats);
   healed += await watchFilters(beats);
+  await crawlWatch();
   await set({ monitors, lastWatchdogAt: now(), lastHealed: healed });
 }
 
@@ -299,4 +310,138 @@ async function watchFilters(beats) {
   }
   await set({ watchTabs });
   return healed;
+}
+
+// ─── Обход цен по кнопке (docs/night-crawl.md) ───────────────────────────────
+// Владелец жмёт «Обновить цены» — одна фоновая вкладка по очереди проходит
+// ссылки моделей (Москва) от сервера: страницы 1–3, пауза 30–60 с. Карточки
+// уходят на сервер как у коллектора, в конце — отметка crawl_done, и VPS сразу
+// пересобирает базу цен. Капча или блокировка — пауза до «Продолжить».
+const CRAWL_ALARM = "bm-crawl-next";
+const CRAWL_MAX_PAGES = 3;
+const CRAWL_FULL_PAGE = 45;          // меньше — дальше листать нечего
+const CRAWL_STUCK_MS = 4 * 60 * 1000;
+
+function crawlPageUrl(c) {
+  const base = c.queue[c.model];
+  const url = c.page > 1 ? base + (base.includes("?") ? "&" : "?") + "p=" + c.page : base;
+  return url + "#bmcrawl";
+}
+
+async function crawlNavigate(c) {
+  const url = crawlPageUrl(c);
+  let tab = c.tabId ? await getTab(c.tabId) : null;
+  if (!tab) {
+    tab = await chrome.tabs.create({ url, active: false });
+    c.tabId = tab.id;
+  } else {
+    await chrome.tabs.update(c.tabId, { url });
+  }
+  c.navAt = now();
+  await set({ crawl: c });
+}
+
+async function crawlStart() {
+  const { crawlUrls, crawl = null } = await get(["crawlUrls", "crawl"]);
+  if (crawl && crawl.running) return { ok: false, error: "обход уже идёт" };
+  if (!Array.isArray(crawlUrls) || !crawlUrls.length) {
+    return { ok: false, error: "нет списка моделей от сервера: запустите мониторинг, подождите 1–5 минут и нажмите снова" };
+  }
+  const c = { running: true, paused: false, reason: "", queue: crawlUrls, model: 0, page: 1,
+              cards: 0, pages: 0, startedAt: now(), finishedAt: null, tabId: null, navAt: 0 };
+  await crawlNavigate(c);
+  ensureAlarm();
+  return { ok: true, total: crawlUrls.length };
+}
+
+async function crawlStop(reason) {
+  const { crawl = null } = await get(["crawl"]);
+  if (!crawl) return;
+  crawl.running = false;
+  crawl.paused = false;
+  crawl.reason = reason || "";
+  try { if (crawl.tabId) await chrome.tabs.remove(crawl.tabId); } catch (e) { /* уже закрыта */ }
+  crawl.tabId = null;
+  await set({ crawl });
+  chrome.alarms.clear(CRAWL_ALARM);
+}
+
+async function crawlResume() {
+  const { crawl = null } = await get(["crawl"]);
+  if (!crawl || !crawl.running) return { ok: false, error: "обход не запущен" };
+  crawl.paused = false;
+  crawl.reason = "";
+  await crawlNavigate(crawl);
+  return { ok: true };
+}
+
+async function crawlPage(sender, msg) {
+  const { crawl = null } = await get(["crawl"]);
+  if (!crawl || !crawl.running || crawl.paused) return;
+  if (!sender.tab || sender.tab.id !== crawl.tabId) return;
+  if (msg.captcha) {
+    crawl.paused = true;
+    crawl.reason = "капча — решите её во вкладке обхода и нажмите «Продолжить»";
+    await set({ crawl });
+    await notifyCaptcha();
+    return;
+  }
+  const count = msg.count | 0;
+  if (count === 0 && !msg.empty && crawl.page === 1) {
+    crawl.paused = true;
+    crawl.reason = "Авито не отдаёт объявления (похоже на блокировку) — проверьте VPN и нажмите «Продолжить» позже";
+    await set({ crawl });
+    return;
+  }
+  crawl.cards += count;
+  crawl.pages += 1;
+  if (count >= CRAWL_FULL_PAGE && crawl.page < CRAWL_MAX_PAGES) {
+    crawl.page += 1;
+  } else {
+    crawl.model += 1;
+    crawl.page = 1;
+  }
+  if (crawl.model >= crawl.queue.length) {
+    await crawlFinish(crawl);
+    return;
+  }
+  await set({ crawl });
+  chrome.alarms.create(CRAWL_ALARM, { when: now() + 30000 + Math.floor(Math.random() * 30000) });
+}
+
+async function crawlNext() {
+  const { crawl = null } = await get(["crawl"]);
+  if (!crawl || !crawl.running || crawl.paused) return;
+  await crawlNavigate(crawl);
+}
+
+async function crawlFinish(crawl) {
+  crawl.running = false;
+  crawl.finishedAt = now();
+  crawl.reason = "";
+  try { if (crawl.tabId) await chrome.tabs.remove(crawl.tabId); } catch (e) { /* уже закрыта */ }
+  crawl.tabId = null;
+  await set({ crawl });
+  // Отметка «обход закончен»: VPS сразу запускает синк базы цен
+  const { endpoint, token } = await get(["endpoint", "token"]);
+  if (!token) return;
+  try {
+    await fetch(endpoint || "https://bestmac.ru/api/intake", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-intake-token": token },
+      body: JSON.stringify({ cards: [], crawl_done: true }),
+    });
+    log("обход закончен, сервер уведомлён");
+  } catch (e) { log("crawl_done не ушёл:", e && e.message); }
+}
+
+// Вкладка обхода молчит дольше CRAWL_STUCK_MS (страница не догрузилась, Chrome
+// выгрузил вкладку) — открываем ту же страницу заново. Зовётся сторожем.
+async function crawlWatch() {
+  const { crawl = null } = await get(["crawl"]);
+  if (!crawl || !crawl.running || crawl.paused || !crawl.navAt) return;
+  if (now() - crawl.navAt > CRAWL_STUCK_MS) {
+    log("вкладка обхода молчит — открываю страницу заново");
+    await crawlNavigate(crawl);
+  }
 }
