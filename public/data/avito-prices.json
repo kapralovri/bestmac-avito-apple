@@ -160,7 +160,7 @@
       "median_price": 139990,
       "buyout_price": 111000,
       "samples_count": 16,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -387,12 +387,13 @@
       "processor": "Apple M2 Ultra",
       "ram": 64,
       "ssd": 1024,
-      "min_price": 449990,
-      "max_price": 480000,
-      "median_price": 464995,
-      "buyout_price": 371000,
+      "min_price": 310900,
+      "max_price": 350000,
+      "median_price": 349900,
+      "buyout_price": 279000,
       "samples_count": 8,
-      "updated_at": "2026-05-10 20:23"
+      "updated_at": "2026-12-15 05:10",
+      "collector_synced": true
     },
     {
       "model_name": "Mac Studio M2 Ultra",
@@ -727,12 +728,13 @@
       "processor": "Apple M4 Max",
       "ram": 64,
       "ssd": 1024,
-      "min_price": 360000,
-      "max_price": 620000,
-      "median_price": 620000,
-      "buyout_price": 496000,
+      "min_price": 345000,
+      "max_price": 550000,
+      "median_price": 499990,
+      "buyout_price": 399000,
       "samples_count": 7,
-      "updated_at": "2026-09-16 19:25"
+      "updated_at": "2026-12-15 05:10",
+      "collector_synced": true
     },
     {
       "model_name": "Mac Studio M4 Max",
@@ -1008,7 +1010,7 @@
       "median_price": 88890,
       "buyout_price": 71000,
       "samples_count": 21,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -1139,12 +1141,12 @@
       "processor": "Apple M5 Pro",
       "ram": 64,
       "ssd": 1024,
-      "min_price": 88888,
-      "max_price": 520000,
-      "median_price": 364990,
-      "buyout_price": 291000,
+      "min_price": 310000,
+      "max_price": 345000,
+      "median_price": 328495,
+      "buyout_price": 262000,
       "samples_count": 12,
-      "updated_at": "2026-10-18 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -1223,10 +1225,10 @@
       "ssd": 512,
       "min_price": 50000,
       "max_price": 89990,
-      "median_price": 65000,
-      "buyout_price": 52000,
+      "median_price": 64950,
+      "buyout_price": 51000,
       "samples_count": 7,
-      "updated_at": "2026-12-08 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -1336,7 +1338,7 @@
       "median_price": 85000,
       "buyout_price": 68000,
       "samples_count": 21,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -1514,7 +1516,7 @@
       "median_price": 91990,
       "buyout_price": 73000,
       "samples_count": 74,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -1538,11 +1540,11 @@
       "ram": 24,
       "ssd": 512,
       "min_price": 109990,
-      "max_price": 125125,
+      "max_price": 140900,
       "median_price": 112000,
       "buyout_price": 89000,
       "samples_count": 8,
-      "updated_at": "2026-12-08 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -1553,10 +1555,10 @@
       "ssd": 256,
       "min_price": 37000,
       "max_price": 62999,
-      "median_price": 44995,
-      "buyout_price": 35000,
+      "median_price": 45000,
+      "buyout_price": 36000,
       "samples_count": 15,
-      "updated_at": "2026-12-08 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -1895,7 +1897,7 @@
       "median_price": 199990,
       "buyout_price": 159000,
       "samples_count": 4,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -1950,7 +1952,7 @@
       "median_price": 80995,
       "buyout_price": 64000,
       "samples_count": 13,
-      "updated_at": "2026-12-08 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2168,7 +2170,7 @@
       "median_price": 99745,
       "buyout_price": 79000,
       "samples_count": 18,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2182,7 +2184,7 @@
       "median_price": 117995,
       "buyout_price": 94000,
       "samples_count": 12,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2224,7 +2226,7 @@
       "median_price": 142990,
       "buyout_price": 114000,
       "samples_count": 13,
-      "updated_at": "2026-12-08 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2238,7 +2240,7 @@
       "median_price": 163990,
       "buyout_price": 131000,
       "samples_count": 27,
-      "updated_at": "2026-12-08 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2252,7 +2254,7 @@
       "median_price": 112245,
       "buyout_price": 89000,
       "samples_count": 25,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2266,7 +2268,7 @@
       "median_price": 148900,
       "buyout_price": 119000,
       "samples_count": 13,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2280,7 +2282,7 @@
       "median_price": 169244,
       "buyout_price": 135000,
       "samples_count": 24,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2546,7 +2548,7 @@
       "median_price": 303999,
       "buyout_price": 243000,
       "samples_count": 17,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2560,7 +2562,7 @@
       "median_price": 358990,
       "buyout_price": 287000,
       "samples_count": 21,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2810,7 +2812,7 @@
       "median_price": 167300,
       "buyout_price": 133000,
       "samples_count": 30,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2824,7 +2826,7 @@
       "median_price": 185045,
       "buyout_price": 148000,
       "samples_count": 6,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2875,12 +2877,12 @@
       "processor": "Apple M5 Max",
       "ram": 64,
       "ssd": 1024,
-      "min_price": 319999,
-      "max_price": 469990,
-      "median_price": 409950,
-      "buyout_price": 327000,
+      "min_price": 390000,
+      "max_price": 479990,
+      "median_price": 404990,
+      "buyout_price": 323000,
       "samples_count": 14,
-      "updated_at": "2026-11-01 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2918,11 +2920,11 @@
       "ram": 16,
       "ssd": 256,
       "min_price": 68990,
-      "max_price": 110100,
-      "median_price": 77500,
-      "buyout_price": 62000,
+      "max_price": 113270,
+      "median_price": 74000,
+      "buyout_price": 59000,
       "samples_count": 14,
-      "updated_at": "2026-12-08 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -2936,7 +2938,7 @@
       "median_price": 85000,
       "buyout_price": 68000,
       "samples_count": 15,
-      "updated_at": "2026-12-08 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -3015,12 +3017,12 @@
       "processor": "Apple M5 Max",
       "ram": 128,
       "ssd": 1024,
-      "min_price": 549990,
+      "min_price": 454900,
       "max_price": 685000,
       "median_price": 584970,
       "buyout_price": 467000,
       "samples_count": 12,
-      "updated_at": "2026-12-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -3043,12 +3045,12 @@
       "processor": "Apple M5 Ultra",
       "ram": 96,
       "ssd": 1024,
-      "min_price": 545000,
-      "max_price": 849990,
-      "median_price": 555000,
-      "buyout_price": 444000,
+      "min_price": 589990,
+      "max_price": 750000,
+      "median_price": 680000,
+      "buyout_price": 544000,
       "samples_count": 12,
-      "updated_at": "2026-10-14 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -3132,7 +3134,7 @@
       "median_price": 269745,
       "buyout_price": 215000,
       "samples_count": 13,
-      "updated_at": "2026-12-08 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -3328,7 +3330,7 @@
       "median_price": 198490,
       "buyout_price": 158000,
       "samples_count": 13,
-      "updated_at": "2026-12-08 05:10",
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     },
     {
@@ -3399,6 +3401,34 @@
       "buyout_price": 195000,
       "samples_count": 9,
       "updated_at": "2026-12-09 05:10",
+      "collector_synced": true
+    },
+    {
+      "model_name": "Mac mini M5 Pro",
+      "family": "Mac mini",
+      "processor": "Apple M5 Pro",
+      "ram": 64,
+      "ssd": 2048,
+      "min_price": 350000,
+      "max_price": 390000,
+      "median_price": 374990,
+      "buyout_price": 299000,
+      "samples_count": 9,
+      "updated_at": "2026-12-15 05:10",
+      "collector_synced": true
+    },
+    {
+      "model_name": "Mac mini M5 Pro",
+      "family": "Mac mini",
+      "processor": "Apple M5 Pro",
+      "ram": 64,
+      "ssd": 512,
+      "min_price": 279990,
+      "max_price": 330000,
+      "median_price": 300000,
+      "buyout_price": 240000,
+      "samples_count": 11,
+      "updated_at": "2026-12-15 05:10",
       "collector_synced": true
     }
   ]
