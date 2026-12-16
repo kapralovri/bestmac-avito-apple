@@ -160,7 +160,7 @@
       "median_price": 139990,
       "buyout_price": 111000,
       "samples_count": 16,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -1010,7 +1010,7 @@
       "median_price": 88890,
       "buyout_price": 71000,
       "samples_count": 21,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -1308,10 +1308,10 @@
       "ssd": 512,
       "min_price": 72500,
       "max_price": 90000,
-      "median_price": 88500,
-      "buyout_price": 70000,
+      "median_price": 89200,
+      "buyout_price": 71000,
       "samples_count": 8,
-      "updated_at": "2026-12-09 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -1338,7 +1338,7 @@
       "median_price": 85000,
       "buyout_price": 68000,
       "samples_count": 21,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -1516,7 +1516,7 @@
       "median_price": 91990,
       "buyout_price": 73000,
       "samples_count": 74,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -1706,10 +1706,10 @@
       "ssd": 1024,
       "min_price": 65000,
       "max_price": 114900,
-      "median_price": 83490,
-      "buyout_price": 66000,
+      "median_price": 78000,
+      "buyout_price": 62000,
       "samples_count": 10,
-      "updated_at": "2026-12-09 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -1829,7 +1829,7 @@
       "median_price": 115000,
       "buyout_price": 92000,
       "samples_count": 4,
-      "updated_at": "2026-12-09 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -1897,7 +1897,7 @@
       "median_price": 199990,
       "buyout_price": 159000,
       "samples_count": 4,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2156,7 +2156,7 @@
       "median_price": 225000,
       "buyout_price": 180000,
       "samples_count": 5,
-      "updated_at": "2026-12-09 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2170,7 +2170,7 @@
       "median_price": 99745,
       "buyout_price": 79000,
       "samples_count": 18,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2184,7 +2184,7 @@
       "median_price": 117995,
       "buyout_price": 94000,
       "samples_count": 12,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2254,7 +2254,7 @@
       "median_price": 112245,
       "buyout_price": 89000,
       "samples_count": 25,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2268,7 +2268,7 @@
       "median_price": 148900,
       "buyout_price": 119000,
       "samples_count": 13,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2282,7 +2282,7 @@
       "median_price": 169244,
       "buyout_price": 135000,
       "samples_count": 24,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2375,12 +2375,12 @@
       "processor": "Apple M1",
       "ram": 16,
       "ssd": 512,
-      "min_price": 29990,
+      "min_price": 68000,
       "max_price": 79000,
       "median_price": 75000,
       "buyout_price": 60000,
       "samples_count": 21,
-      "updated_at": "2026-12-09 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2478,7 +2478,7 @@
       "median_price": 233700,
       "buyout_price": 186000,
       "samples_count": 12,
-      "updated_at": "2026-12-09 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2520,7 +2520,7 @@
       "median_price": 355990,
       "buyout_price": 284000,
       "samples_count": 15,
-      "updated_at": "2026-12-09 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2548,7 +2548,7 @@
       "median_price": 303999,
       "buyout_price": 243000,
       "samples_count": 17,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2562,7 +2562,7 @@
       "median_price": 358990,
       "buyout_price": 287000,
       "samples_count": 21,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2812,7 +2812,7 @@
       "median_price": 167300,
       "buyout_price": 133000,
       "samples_count": 30,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -2826,7 +2826,7 @@
       "median_price": 185045,
       "buyout_price": 148000,
       "samples_count": 6,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -3022,7 +3022,7 @@
       "median_price": 584970,
       "buyout_price": 467000,
       "samples_count": 12,
-      "updated_at": "2026-12-15 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -3106,7 +3106,7 @@
       "median_price": 284945,
       "buyout_price": 227000,
       "samples_count": 12,
-      "updated_at": "2026-12-09 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
@@ -3400,7 +3400,7 @@
       "median_price": 244500,
       "buyout_price": 195000,
       "samples_count": 9,
-      "updated_at": "2026-12-09 05:10",
+      "updated_at": "2026-12-16 05:10",
       "collector_synced": true
     },
     {
