@@ -136,3 +136,26 @@ def fake_signals(text: str, price: int, floor: int) -> List[str]:
     if floor and price < floor * (1 - FAKE_BELOW_FLOOR):
         out.append(f'цена на {round((1 - price / floor) * 100)}% ниже нижнего края рынка')
     return out
+
+# (верхняя граница закупки включительно, минимум разницы в ₽, % к закупке)
+RESALE_TIERS = (
+    (40_000, 7_000, 18),
+    (70_000, 9_000, 15),
+    (120_000, 12_000, 13),
+    (200_000, 17_000, 12),
+    (None, 25_000, 12),
+)
+
+
+def tiered_resale(price: int, quick_sale: int):
+    """Ищем потолок по всем диапазонам: при торге возможен переход в другой."""
+    ceiling = 0
+    lower = 1
+    for upper, minimum, percent in RESALE_TIERS:
+        limit = min(upper or quick_sale, quick_sale - minimum,
+                    quick_sale * 100 // (100 + percent))
+        if limit >= lower:
+            ceiling = limit
+        if upper is not None:
+            lower = upper + 1
+    return quick_sale - price, ceiling, 0 < price <= ceiling

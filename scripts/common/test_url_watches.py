@@ -78,6 +78,7 @@ c2 = {"url": "https://www.avito.ru/a/2", "title": "Camry", "price": 4600000}
 check("новое ниже потолка — отправить", decide(w, c2, NOW, baseline=False) == "send")
 c3 = {"url": "https://www.avito.ru/a/3", "title": "Camry", "price": 5100000}
 check("дороже потолка — молча", decide(w, c3, NOW, baseline=False) == "over_price")
+check("после снижения до потолка отправить", decide(w, dict(c3, price=10), NOW, baseline=False) == "send")
 w2 = make_watch(chat_id=1, url=OWNER, max_price=None, label="")
 res = [decide(w2, {"url": f"https://www.avito.ru/b/{i}", "title": "x", "price": 1}, NOW + i, baseline=False)
        for i in range(RATE_PER_HOUR + 3)]

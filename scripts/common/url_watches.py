@@ -147,10 +147,17 @@ def decide(watch: dict, card: dict, now: float, *, baseline: bool) -> str:
     send | rate_warn | rate_limited."""
     url = card.get('url')
     seen = watch.setdefault('seen', [])
+    prices = watch.setdefault('last_prices', {})
+    price = int(card.get('price') or 0)
+    previous = prices.get(url)
+    prices[url] = price
     if url in seen:
-        return 'seen'
+        if not previous or not 0 < price < previous:
+            return 'seen'
+        seen.remove(url)
     seen.append(url)
-    del seen[:-MAX_SEEN]
+    if len(seen) > MAX_SEEN:
+        prices.pop(seen.pop(0), None)
     if baseline:
         return 'baseline'
     cap = watch.get('max_price')
@@ -168,7 +175,7 @@ def decide(watch: dict, card: dict, now: float, *, baseline: bool) -> str:
     return 'send'
 
 
-_STATE_FIELDS = ('seen', 'baseline_done', 'sent_log', 'warned_at')
+_STATE_FIELDS = ('seen', 'last_prices', 'baseline_done', 'sent_log', 'warned_at')
 
 
 def merge_state(ours: dict, disk: dict) -> dict:

@@ -85,11 +85,12 @@ stats = [row(100000, updated="2026-06-01 10:00")]
 u, i, ch = sync_stats(stats, {K_AIR: raw[K_AIR]}, now=NOW)
 check("фолбэк на всероссийскую выборку", u == 1 and "рф n=11" in " ".join(ch))
 
-# старые цены (>30 дней) выпадают
-raw_old = {K_AIR: entries([80000] * 8, msk=1, age_days=40)}
+check("регион и объём РФ обновлены", stats[0]["market_region"] == "ru" and stats[0]["samples_count"] == 11)
+# старые цены (>7 дней) выпадают
+raw_old = {K_AIR: entries([80000] * 8, msk=1, age_days=8)}
 stats = [row(100000, updated="2026-06-01 10:00")]
 u, i, _ = sync_stats(stats, raw_old, now=NOW)
-check("цены старше 30 дней не считаются", u == 0)
+check("цены старше 7 дней не считаются", u == 0)
 
 # легаси-числа (без ts/города) считаются свежими всероссийскими
 stats = [row(100000, updated="2026-06-01 10:00")]
@@ -169,6 +170,30 @@ stats = [dict(studio)]
 u, i, _ = sync_stats(stats, {K_STUDIO: entries([390000 + k * 1000 for k in range(8)], msk=1)}, now=NOW)
 check("строку под подписью вкладки синк находит по идентичности", u == 1 and i == 0)
 check("и не плодит дубль", len(stats) == 1)
+
+print("\n[7] Регион по ссылке и клоны магазинов (Mac mini M4 16/512, декабрь 2026)")
+from sync_from_collector import drop_clones  # noqa: E402
+K_MINI = "('Mac mini', 'M4', 'base', None, 16, 512)"
+mini_row = {"model_name": "Mac mini M4", "family": "Mac mini", "processor": "Apple M4", "ram": 16, "ssd": 512,
+            "min_price": 70000, "max_price": 90000, "median_price": 80000, "buyout_price": 64000,
+            "samples_count": 20, "updated_at": "2026-06-01 10:00"}
+own = [[p, TS, 1, f"https://www.avito.ru/moskva/nastolnye_kompyutery/mac_mini_m4_16512_{9000 + i}"]
+       for i, p in enumerate([76000, 77000, 78000, 79000, 79500, 80000, 81000, 82000])]
+shop = [[88890, TS, 1, f"https://www.avito.ru/{c}/nastolnye_kompyutery/apple_mac_mini_m4_2024_16512_gb_{8000 + i}"]
+        for i, c in enumerate(["moskva"] * 10 + ["engels", "tver", "kursk"] * 10)]
+spb = [[60000, TS, 1, f"https://www.avito.ru/sankt-peterburg/nastolnye_kompyutery/mac_mini_{7000 + i}"] for i in range(10)]
+check("клоны магазина схлопнуты в одну запись", len(drop_clones(shop)) == 1)
+from scanner_v2 import _norm_raw_entry  # noqa: E402
+check("из группы клонов остаётся московская копия",
+      drop_clones([_norm_raw_entry(e) for e in shop[::-1]])[0][3].split("/")[3] == "moskva")
+check("разные объявления по одной цене не схлопываются",
+      len(drop_clones([[80000, TS, 1, "https://www.avito.ru/moskva/a/mac_mini_x_1"],
+                       [80000, TS, 1, "https://www.avito.ru/moskva/a/mac_mini_y_2"]])) == 2)
+stats = [dict(mini_row)]
+u, i, _ = sync_stats(stats, {K_MINI: own + shop + spb}, now=NOW)
+check("медиана — по московским частникам, а не по копиям магазина и Питеру",
+      u == 1 and 78000 <= stats[0]["median_price"] <= 80000)
+check("выкуп ниже нижней московской цены рынка", stats[0]["buyout_price"] < 76000)
 
 print()
 if _fails:

@@ -82,6 +82,26 @@ URGENT_KEYWORDS = [
 # его не находило — московские объявления считались не московскими.
 MOSCOW_MARKERS = ['москв', 'moscow', 'мск', 'московская обл', 'московская область']
 
+# Город объявления — первый сегмент его ссылки на Авито (/moskva/…, /mytischi/…).
+# Поиск «Москва и область» подмешивает объявления с доставкой из других городов
+# (Питер, Липецк, Краснодар…): страница выдачи московская, а лот — нет. Регион
+# цены определяем по ссылке объявления. Слаги «moskovskaya_oblast_*» — тоже область.
+MOSCOW_REGION_CITY_SLUGS = frozenset({
+    'moskva', 'zelenograd', 'troitsk', 'scherbinka', 'moskovskiy',
+    'aprelevka', 'balashiha', 'bronnitsy', 'chehov', 'chernogolovka', 'dedovsk',
+    'dmitrov', 'dolgoprudnyy', 'domodedovo', 'dubna', 'dzerzhinskiy', 'egorevsk',
+    'elektrogorsk', 'elektrostal', 'elektrougli', 'fryazino', 'golitsyno', 'hotkovo',
+    'himki', 'istra', 'ivanteevka', 'kashira', 'klin', 'kolomna', 'korolev',
+    'kotelniki', 'krasnoarmeysk_moskovskaya_oblast', 'krasnogorsk', 'krasnoznamensk',
+    'kubinka', 'kurovskoe', 'likino-dulevo', 'lobnya', 'losino-petrovskiy',
+    'luhovitsy', 'lytkarino', 'lyubertsy', 'mozhaysk', 'mytischi', 'nahabino',
+    'naro-fominsk', 'noginsk', 'odintsovo', 'orehovo-zuevo', 'ozery',
+    'pavlovskiy_posad', 'podolsk', 'protvino', 'puschino', 'pushkino', 'ramenskoe',
+    'reutov', 'roshal', 'ruza', 'sergiev_posad', 'serpuhov', 'shatura', 'schelkovo',
+    'solnechnogorsk', 'staraya_kupavna', 'stupino', 'taldom', 'vidnoe', 'volokolamsk',
+    'voskresensk', 'yahroma', 'zaraysk', 'zheleznodorozhnyy', 'zhukovskiy', 'zvenigorod',
+})
+
 # ─── Не выкупаем: MacBook на Intel (берём только Apple Silicon M1+) ──────────
 # iMac на Intel 2017+ допустим — он отсекается только по году (MIN_YEARS["iMac"]).
 EXCLUDE_INTEL_FAMILIES = {"MacBook Air", "MacBook Pro", "MacBook"}
@@ -133,8 +153,9 @@ MIN_MARGIN = _envf("MIN_MARGIN", 0.20)
 # 0.62 = цена ниже 62% медианы (скидка >38%) считается подозрительной.
 SCAM_FLOOR = _envf("SCAM_FLOOR", 0.62)
 
-# Минимальный заработок на перепродаже (правило владельца): алерт «ниже рынка»
-# приходит, только если цена быстрой продажи − цена лота ≥ этой суммы.
+# По умолчанию действует шкала из common.market. Старый фиксированный режим:
+# PROFIT_MODE=fixed, MIN_PROFIT_RUB=12000.
+PROFIT_MODE = _os.environ.get("PROFIT_MODE", "tiered").strip().lower()
 MIN_PROFIT_RUB = _envi("MIN_PROFIT_RUB", 12000)
 # Цена быстрой продажи = P10 рынка коллектора за столько последних дней.
 QUICK_SALE_DAYS = _envi("QUICK_SALE_DAYS", 7)
