@@ -37,7 +37,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from common.classifier import classify, config_to_db_key, processor_label
-from common.condition import analyze_condition
+from common.condition import analyze_condition, defect_text
 from common.price_identity import config_key, row_identity
 from common.subscriptions import load_subscriptions, find_matches, record_hits
 from common.url_watches import (
@@ -65,18 +65,18 @@ def _load_crawl_keys() -> set:
     except (OSError, ValueError, AttributeError):
         return set()
 
-from common.market import robust_stats, assess_deal, MarketStats, resale_profit, fake_signals
+from common.market import robust_stats, assess_deal, MarketStats, resale_profit, tiered_resale, fake_signals
 from common.negotiator import motivation_score, MotivationReport
 from common.ai_review import review_lot, format_block
 from common.config import (
-    SCAN_FAMILIES, JUNK_KEYWORDS, NEW_SEALED_KEYWORDS, URGENT_KEYWORDS, MOSCOW_MARKERS,
+    SCAN_FAMILIES, JUNK_KEYWORDS, NEW_SEALED_KEYWORDS, URGENT_KEYWORDS, MOSCOW_MARKERS, MOSCOW_REGION_CITY_SLUGS,
     MIN_PRICE, MAX_PRICE, PRICE_THRESHOLD_FACTOR, MIN_YEARS,
     SCAN_PAGES_PER_FAMILY, MIN_COMPS, MIN_MARGIN, SCAM_FLOOR, BUYOUT_FACTOR,
     BATTERY_HARD, BATTERY_SOFT, CYCLES_HARD, CYCLES_SOFT,
     STALE_PRICES_HOURS, STALE_ALERT_COOLDOWN_HOURS, EXCLUDE_INTEL_FAMILIES,
     STALE_LISTING_DAYS, STALE_MIN_DROP, STALE_SCAN_PAGES, STALE_MAX_LEADS, REGISTRY_MAX,
     RESELLER_REVIEWS, DELIVERY_MAX_PRICE, WATCH_DROP, WATCH_DAYS,
-    MIN_PROFIT_RUB, QUICK_SALE_DAYS,
+    MIN_PROFIT_RUB, PROFIT_MODE, QUICK_SALE_DAYS,
 )
 
 try:
@@ -289,6 +289,17 @@ USER_AGENT = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
 CURL_BROWSERS = ["chrome110", "chrome107", "chrome104", "chrome101", "chrome100"]
 
 
+def resale_limits(price, quick):
+    if PROFIT_MODE == 'fixed':
+        return resale_profit(price, quick, MIN_PROFIT_RUB)
+    return tiered_resale(price, quick)
+
+
+def listing_id(url):
+    m = re.search(r'_(\d{6,})/?$', clean_url(url))
+    return m.group(1) if m else clean_url(url)
+
+
 def clean_url(url):
     return url.split('?')[0]
 
@@ -397,12 +408,8 @@ def drain_incoming(path):
         raw += _read_cards(proc)
     if not raw:
         return [], (proc if proc.exists() else None)
-    seen_u, uniq = set(), []
-    for c in raw:
-        u = c.get('url') if isinstance(c, dict) else None
-        if u and u not in seen_u:
-            seen_u.add(u)
-            uniq.append(c)
+    latest = {c['url']: c for c in raw if isinstance(c, dict) and c.get('url')}
+    uniq = list(latest.values())
     # объединённую пачку фиксируем в proc → переживёт падение process_cards
     try:
         proc.write_text(json.dumps(uniq, ensure_ascii=False), encoding='utf-8')
@@ -550,10 +557,16 @@ def parse_item_age(item):
             item.select_one('p[class*="date"]') or
             item.select_one('[class*="dateInfo"]')
         )
-        if not date_tag:
-            return "?", 999
+        return parse_age_text(date_tag.get_text(strip=True) if date_tag else '')
+    except Exception:
+        return "?", 999
 
-        raw = date_tag.get_text(strip=True).lower()
+
+def parse_age_text(text):
+    try:
+        raw = (text or '').lower()
+        if 'только что' in raw or 'секунд' in raw:
+            return raw, 0
 
         if 'минут' in raw or 'мин' in raw:
             m = re.search(r'(\d+)', raw)
@@ -677,6 +690,26 @@ def is_moscow_source(source_url):
     return path.startswith('/moskva_i_mo/') or path.startswith('/moskva/')
 
 
+def listing_msk(url):
+    """Регион объявления по его ссылке: 1 — Москва и область, 0 — другой город,
+    None — ссылка не на объявление Авито (регион неизвестен).
+
+    Ссылка объявления начинается с города (/moskva/…, /sankt-peterburg/…). Это
+    надёжнее страницы выдачи: московский поиск подмешивает лоты с доставкой из
+    регионов, и без этой проверки 40 % «московских» цен обхода были не московскими."""
+    try:
+        parts = urlsplit(url or '')
+    except ValueError:
+        return None
+    if parts.hostname != 'avito.ru' and not (parts.hostname or '').endswith('.avito.ru'):
+        return None
+    segs = [x for x in parts.path.split('/') if x]
+    if len(segs) < 3:                      # город / категория / слаг_id
+        return None
+    city = segs[0].lower()
+    return 1 if (city in MOSCOW_REGION_CITY_SLUGS or city.startswith('moskovskaya_oblast')) else 0
+
+
 # В всероссийской выдаче Авито дописывает город в конец заголовка: «… в Казани»
 _TITLE_CITY_RE = re.compile(r'\sв\s([А-ЯЁ][А-Яа-яЁё-]*(?:\s[А-ЯЁа-яё][А-Яа-яЁё-]*)?)\s*$')
 
@@ -693,7 +726,10 @@ def _norm_raw_entry(e, now_ts=None):
     ссылкой на объявление (для дедупа повторных обходов).
     Легаси-формат (голое число) получает текущее время и неизвестный регион."""
     if isinstance(e, list) and len(e) >= 4 and e[3]:
-        return [int(e[0]), int(e[1]), e[2], str(e[3])]
+        # Регион пересчитываем по ссылке: так чинятся и записи, накопленные до
+        # проверки города (обход метил «Москвой» всё со страницы moskva_i_mo).
+        url_msk = listing_msk(str(e[3]))
+        return [int(e[0]), int(e[1]), e[2] if url_msk is None else url_msk, str(e[3])]
     if isinstance(e, list) and len(e) >= 3:
         return [int(e[0]), int(e[1]), e[2]]
     return [int(e[0] if isinstance(e, list) else e), int(now_ts or time.time()), None]
@@ -757,11 +793,13 @@ class AvitoScannerV2:
 
         # История просмотренных
         self.seen = set()
+        self.last_prices = {}
         if SEEN_FILE.exists():
             try:
                 with open(SEEN_FILE, 'r', encoding='utf-8') as f:
                     data = json.load(f)
                     self.seen = set(clean_url(u) for u in data.get('seen_urls', []))
+                    self.last_prices = data.get('last_prices', {})
                 logger.info(f"👁 История: {len(self.seen)} объявлений")
             except Exception:
                 pass
@@ -1035,14 +1073,26 @@ class AvitoScannerV2:
             return None
         return self.prices.get(key)
 
+    def _skip_repeat(self, url, price):
+        # Старые seen без цены получают базовую отметку без повторной рассылки.
+        key = listing_id(url)
+        previous = self.last_prices.pop(key, None)
+        self.last_prices[key] = price
+        if previous is None:
+            return url in self.seen
+        return price >= previous
+
     def _save_seen(self):
         try:
             SEEN_FILE.parent.mkdir(parents=True, exist_ok=True)
-            with open(SEEN_FILE, 'w', encoding='utf-8') as f:
+            tmp = SEEN_FILE.with_suffix(f'.{os.getpid()}.tmp')
+            with open(tmp, 'w', encoding='utf-8') as f:
                 json.dump({
                     "updated_at": datetime.now().isoformat(),
                     "seen_urls": list(self.seen)[-5000:],
+                    "last_prices": dict(list(self.last_prices.items())[-20000:]),
                 }, f)
+            os.replace(tmp, SEEN_FILE)
         except Exception as e:
             logger.warning(f"⚠️ Не удалось сохранить seen: {e}")
 
@@ -1088,7 +1138,7 @@ class AvitoScannerV2:
             money = (
                 f"💰 Цена: <b>{price:,} ₽</b>\n"
                 f"📈 Быстрая продажа: ~{c['quick_sale']:,} ₽ ({c['quick_label']} • {c['quick_n']} лотов)\n"
-                f"💵 Заработок: <b>~{c['profit']:,} ₽</b>\n"
+                f"💵 Заработок: <b>~{c['profit']:,} ₽</b> ({c['profit']/price:.1%} к закупке)\n"
                 f"🤝 Покупать не дороже: <b>{buyout:,} ₽</b>\n"
                 f"📊 Медиана рынка: {median:,} ₽\n"
             )
@@ -1153,19 +1203,18 @@ class AvitoScannerV2:
             if DIGEST_FILE.exists():
                 with open(DIGEST_FILE, encoding="utf-8") as f:
                     existing = json.load(f) or []
-            seen_urls = {x.get("url") for x in existing}
+            incoming = {listing_id(c["url"]) for c in items}
+            existing = [x for x in existing if listing_id(x["url"]) not in incoming]
             for c in items:
-                if c["url"] in seen_urls:
-                    continue
                 existing.append({
                     "score": c["score"], "title": c["title"], "price": c["price"],
                     "median": c["median"], "p20": c["p20"], "buyout": c["buyout"],
                     "margin": round(c.get("margin", 0), 3),
-                    "condition": c["condition"].summary(),
+                    "condition": c["condition"].summary() + (
+                        " • ⚠️ мало свежих аналогов Москвы" if c.get("low_conf") else ""),
                     "url": c["url"], "location": c.get("location", ""),
                     "ts": datetime.now().isoformat(timespec="seconds"),
                 })
-                seen_urls.add(c["url"])
             DIGEST_FILE.parent.mkdir(parents=True, exist_ok=True)
             with open(DIGEST_FILE, "w", encoding="utf-8") as f:
                 json.dump(existing[-200:], f, ensure_ascii=False)
@@ -1617,7 +1666,8 @@ class AvitoScannerV2:
         """Дешёвый фильтр: цена в диапазоне, не мусор, валидный конфиг, год ок.
         Возвращает config или None."""
         full_preview = (listing['title'] + ' ' + listing['snippet']).lower()
-        if any(w in full_preview for w in JUNK_KEYWORDS):
+        preview = defect_text(full_preview)
+        if any(w in preview for w in JUNK_KEYWORDS) or analyze_condition(preview).is_reject:
             return None
         # Новые/запечатанные — не б/у: искажают медиану рынка → вон из базы и кандидатов
         if any(w in full_preview for w in NEW_SEALED_KEYWORDS):
@@ -1639,7 +1689,7 @@ class AvitoScannerV2:
         """Запись базы по live_key (надёжный матч), иначе по точной строке (фолбэк)."""
         return self.prices_by_livekey.get(live_key(cfg)) or self.match_to_db(cfg)
 
-    def _raw_comps(self, cfg, days=None):
+    def _raw_comps(self, cfg, days=None, exclude=''):
         """Живые компы из накопителя коллектора (intake-raw-prices.json) — цены,
         собранные домашним браузером без троттлинга. Используются в intake, где
         страниц выдачи нет: закрывают конфиги без базы (новые M5) и протухшую базу."""
@@ -1654,44 +1704,45 @@ class AvitoScannerV2:
             return []
         if days is None:
             return [int(e[0]) if isinstance(e, list) else int(e) for e in entries]
-        # Только свежие: у легаси-чисел времени нет — они в окно не попадают
-        since = time.time() - days * 86400
-        return [int(e[0]) for e in entries
-                if isinstance(e, list) and len(e) >= 2 and int(e[1]) >= since]
+        now = time.time()
+        prices = {}
+        for i, entry in enumerate(entries):
+            if not isinstance(entry, list) or len(entry) < 3:
+                continue
+            row = _norm_raw_entry(entry)
+            if row[2] != 1 or not now - days * 86400 <= row[1] <= now:
+                continue
+            key = listing_id(row[3]) if len(row) > 3 else i
+            if exclude and key == listing_id(exclude):
+                continue
+            if key not in prices or row[1] >= prices[key][1]:
+                prices[key] = row
+        return [r[0] for r in prices.values()]
 
-    def _quick_sale(self, cfg, market):
-        """Цена быстрой продажи = P10 рынка коллектора за QUICK_SALE_DAYS дней.
-        Медиана для перекупа врёт: по ней аппарат висит неделями, быстро уходит
-        только по нижнему краю. Мало свежих цен → нижний край выбранного рынка.
-        Возвращает (цена, лотов, подпись) или (None, 0, '')."""
-        fresh = robust_stats(self._raw_comps(cfg, days=QUICK_SALE_DAYS))
+    def _quick_sale(self, cfg, market, exclude=''):
+        fresh = robust_stats(self._raw_comps(cfg, days=QUICK_SALE_DAYS, exclude=exclude))
         if fresh and fresh.n >= MIN_COMPS:
-            return fresh.p10, fresh.n, f"нижние 10% рынка за {QUICK_SALE_DAYS} дн."
+            return fresh.p10, fresh.n, f"Москва и МО, P10 за {QUICK_SALE_DAYS} дн."
         if market:
-            return market.p10, market.n, "нижний край рынка"
+            return market.p10, market.n, "нижний край выбранного рынка"
         return None, 0, ''
 
     def _market_for(self, cfg, comps):
-        """Эталон рынка = МОСКВА (база цен), т.к. перепродажа в Москве. Поиск идёт по
-        всей России, но цену лота сравниваем с московской медианой из базы.
-        Живая выборка (страницы выдачи в run(), накопитель коллектора в intake) —
-        фолбэк для конфигов без базы И замена ПРОТУХШЕЙ базы: CI-парсер троттлится
-        и неделями не обновляет горячие конфиги, а старая медиана на падающем рынке
-        завышена → ложно-выгодные алерты. Живая медиана всероссийская (ниже
-        московской) — для перекупа это консервативно: ложных срабатываний не даёт."""
+        """Слабая или старая база годится только для дайджеста."""
         db = self._db_stat(cfg)
         live = robust_stats(comps)
         if db and db.get('median_price'):
-            # ручной оверрайд не протухает: курируемая цифра главнее живого рынка
-            db_fresh = db.get('manual_override') or not db_entry_is_stale(db.get('updated_at'))
-            if db_fresh or not (live and live.n >= MIN_COMPS):
+            n = int(db.get('samples_count') or 0)
+            manual = db.get('manual_override')
+            region_ok = not db.get('collector_synced') or db.get('market_region') == 'msk'
+            trusted = manual or (region_ok and n >= MIN_COMPS and
+                                 not db_entry_is_stale(db.get('updated_at')))
+            if trusted or not live or live.n < MIN_COMPS:
                 med = int(db['median_price'])
                 lo = int(db.get('min_price') or med * 0.85)
                 hi = int(db.get('max_price') or med * 1.15)
-                p20 = int(lo + (med - lo) * 0.4)
-                return MarketStats(n=int(db.get('samples_count', 0)) or 1,
-                                   median=med, p20=p20, p10=lo, low=lo, high=hi), 'db'
-            # база протухла, живых данных достаточно → живой рынок надёжнее
+                return MarketStats(n=n, median=med, p20=int(lo + (med - lo) * 0.4),
+                                   p10=lo, low=lo, high=hi), 'db' if trusted else 'db-weak'
         if live and live.n >= MIN_COMPS:
             return live, 'live'
         if live and live.n >= 3:
@@ -1797,7 +1848,8 @@ class AvitoScannerV2:
                 cfg = self._passes_prefilter(L)
                 cfg_cache[L['url']] = cfg
                 if cfg is not None:
-                    buckets.setdefault(live_key(cfg), []).append(L['price'])
+                    if listing_msk(L['url']) == 1:
+                        buckets.setdefault(live_key(cfg), []).append(L['price'])
                     self._registry_touch(L)   # копим историю для охотника за залежавшимися
             logger.info(f"   📊 {label}: {len(listings)} лотов → {len(buckets)} живых конфигов")
 
@@ -1806,7 +1858,7 @@ class AvitoScannerV2:
             for L in listings:
                 try:
                     url_clean = L['url']
-                    if url_clean in self.seen:
+                    if self._skip_repeat(url_clean, L['price']):
                         continue
 
                     cfg = cfg_cache.get(url_clean)
@@ -1817,17 +1869,19 @@ class AvitoScannerV2:
 
                     price = L['price']
                     comps = list(buckets.get(live_key(cfg), []))
-                    if price in comps:
+                    if listing_msk(url_clean) == 1 and price in comps:
                         comps.remove(price)   # не сравниваем лот сам с собой
                     market, source = self._market_for(cfg, comps)
                     if not market:
+                        self.last_prices.pop(listing_id(url_clean), None)
                         # ни живого рынка, ни базы — судить не можем, пропускаем тихо
                         continue
 
                     assess = assess_deal(price, market, min_margin=MIN_MARGIN, scam_floor=SCAM_FLOOR)
 
                     # Углублённый анализ только если есть запас ниже рынка
-                    if assess.margin < MIN_MARGIN:
+                    quick = self._quick_sale(cfg, market, url_clean)[0]
+                    if not quick or not resale_limits(price, quick)[2]:
                         self.seen.add(url_clean)
                         continue
 
@@ -1876,17 +1930,19 @@ class AvitoScannerV2:
             cfg2 = classify(L['title'], analysis['specs'])
             if cfg2.is_valid:
                 comps2 = comps_for(cfg2)
-                if price in comps2:
+                if not L.get('intake') and listing_msk(url_clean) != 0 and price in comps2:
                     comps2.remove(price)
                 market2, source2 = self._market_for(cfg2, comps2)
+                if not market2 and live_key(cfg2) != live_key(cfg):
+                    return None
                 if market2:
                     cfg, market, source = cfg2, market2, source2
                     assess = assess_deal(price, market, min_margin=MIN_MARGIN, scam_floor=SCAM_FLOOR)
 
-        quick, quick_n, quick_label = self._quick_sale(cfg, market)
+        quick, quick_n, quick_label = self._quick_sale(cfg, market, url_clean)
         if not quick:
             return None
-        profit, max_buy, profit_ok = resale_profit(price, quick, MIN_PROFIT_RUB)
+        profit, max_buy, profit_ok = resale_limits(price, quick)
         if not profit_ok:
             return None
 
@@ -1894,7 +1950,7 @@ class AvitoScannerV2:
         cond_text = ' '.join([L['title'], L['snippet'], analysis.get('desc_text', '')])
         condition = analyze_condition(
             cond_text,
-            desc_available=bool(analysis.get('desc_ok') or analysis.get('desc_text')),
+            desc_available=bool((analysis.get('desc_text') or '').strip()),
             battery_hard=BATTERY_HARD, battery_soft=BATTERY_SOFT,
             cycles_hard=CYCLES_HARD, cycles_soft=CYCLES_SOFT,
         )
@@ -1905,12 +1961,13 @@ class AvitoScannerV2:
             return None
 
         location = analysis['location']
-        moscow = (not location) or is_moscow(location)
+        region = listing_msk(url_clean)
+        moscow = region == 1 if region is not None else is_moscow(location or '')
         # Региональный лот дороже лимита Авито Доставки выкупить нельзя
         if not moscow and price > DELIVERY_MAX_PRICE:
             return None
 
-        # Потолок покупки = быстрая продажа − MIN_PROFIT_RUB. Он же цель торга:
+        # Потолок по порогу заработка и доходности. Он же цель торга:
         # старая «выкуп-цель» (медиана × 0.8 / выкуп из базы) — цифра для клиентов
         # сайта, к заработку перекупа отношения не имеет.
         buyout = max_buy
@@ -1940,7 +1997,7 @@ class AvitoScannerV2:
             'p20': market.p20,
             'n_comps': market.n,
             'source': source,
-            'low_conf': source == 'live-thin',
+            'low_conf': source in ('live-thin', 'db-weak'),
             'margin': assess.margin,
             'buyout': buyout,
             'ram': cfg.ram,
@@ -1984,7 +2041,7 @@ class AvitoScannerV2:
         analysis = self.deep_analyze(L['raw_url'])
         cond = analyze_condition(
             ' '.join([L['title'], analysis.get('desc_text', '')]),
-            desc_available=bool(analysis.get('desc_ok') or analysis.get('desc_text')),
+            desc_available=bool((analysis.get('desc_text') or '').strip()),
             battery_hard=BATTERY_HARD, battery_soft=BATTERY_SOFT,
             cycles_hard=CYCLES_HARD, cycles_soft=CYCLES_SOFT,
         )
@@ -2001,9 +2058,9 @@ class AvitoScannerV2:
 
         # Рыночный контекст — справочно, если он вообще известен: подписка от
         # него не зависит, но цифра помогает решить, торговаться ли.
-        market, _src = self._market_for(cfg, self._raw_comps(cfg))
+        market, _src = self._market_for(cfg, self._raw_comps(cfg, QUICK_SALE_DAYS, L['url']))
         market_line = ""
-        if market:
+        if market and _src not in ('db-weak', 'live-thin'):
             market_line = (f"📊 Рынок: медиана {market.median:,} ₽ "
                            f"(по {market.n} лотам)\n").replace(',', ' ')
 
@@ -2043,7 +2100,9 @@ class AvitoScannerV2:
         candidates.sort(key=lambda x: x['score'], reverse=True)
         digest_items, sent = [], 0
         for c in candidates:
-            block_realtime = (c['suspicious'] and not c['condition'].positives) or c.get('low_conf')
+            cond = c['condition']
+            block_realtime = ((c['suspicious'] and not cond.positives)
+                              or c.get('low_conf') or cond.desc_missing or not cond.is_ok)
             if c['score'] >= MIN_NOTIFY_SCORE and not block_realtime:
                 self.notify(c)
                 if not c.get('reseller'):
@@ -2085,28 +2144,30 @@ class AvitoScannerV2:
                 url = clean_url(raw_url)
                 if not url or not card.get('price'):
                     continue
-                # Обход цен: ссылки моделей московские, а город в заголовке не пишут.
-                # Цену берём даже у уже виденного объявления — накопителю важна
-                # свежая выборка, а не только новые лоты.
+                # Повторный обход обновляет выборку даже при неизменной цене.
                 src_norm = normalize_url(card.get('source_url') or '') if self.crawl_keys else None
                 is_crawl = ((bool(src_norm) and src_norm[1] in self.crawl_keys)
                             or is_moscow_source(card.get('source_url') or ''))
-                if url in self.seen and not is_crawl:
+                repeat = self._skip_repeat(url, int(card['price']))
+                if repeat and not is_crawl:
                     continue
                 L = {'url': url, 'raw_url': raw_url, 'title': card.get('title', ''),
-                     'snippet': '', 'price': int(card['price']),
-                     'minutes_ago': 0, 'age_str': card.get('date', 'недавно'),
+                     'snippet': '', 'price': int(card['price']), 'intake': True,
+                     'minutes_ago': parse_age_text(card.get('date'))[1], 'age_str': card.get('date') or '?',
                      'item_text': str(card.get('title', '')).lower()}
                 cfg = self._passes_prefilter(L)
                 if cfg is None:
                     self.seen.add(url); continue
                 # Копим цену по конфигу (все валидные б/у лоты, без троттлинга):
                 # [цена, время, москва] — для модальной и автосинка базы
+                # Регион — по городу в ссылке объявления; заголовок — запасной путь.
                 loc = title_city(L['title'])
-                msk = 1 if is_crawl else (1 if (loc and is_moscow(loc)) else (0 if loc else None))
+                msk = listing_msk(url)
+                if msk is None:
+                    msk = 1 if is_crawl else (1 if (loc and is_moscow(loc)) else (0 if loc else None))
                 raw_batch.setdefault(str(live_key(cfg)), []).append(
                     [L['price'], int(time.time()), msk, url])
-                if url in self.seen:
+                if repeat:
                     continue   # обход: цену взяли, лот уже оценивали раньше
                 # GST-73: подписка владельца проверяется ДО рыночных гейтов.
                 # «Нужная модель по моей цене» — его собственный критерий, и он
@@ -2118,31 +2179,23 @@ class AvitoScannerV2:
                     self.seen.add(url)
                     sub_hits += 1
                     continue   # один лот — одно сообщение, обычный путь пропускаем
-                # Рынок: база (Москва) → при её отсутствии/протухании — накопитель
-                # коллектора (живые всероссийские цены). Если рынка нет совсем —
-                # НЕ помечаем seen: резервный VPS-сканер построит живой рынок из
-                # выдачи и поймает лот отдельно (расширение дедупит карточки само).
+                # Оцениваем относительно московского рынка, исключая сам лот.
                 price = L['price']
-                # Рынок — по свежим ценам, если их хватает: иначе медиана тянется
-                # за ценами месячной давности и расходится с быстрой продажей.
-                comps = self._raw_comps(cfg, days=QUICK_SALE_DAYS)
-                if len(comps) < MIN_COMPS:
-                    comps = self._raw_comps(cfg)
-                if price in comps:
-                    comps.remove(price)   # не сравниваем лот сам с собой
+                comps = self._raw_comps(cfg, QUICK_SALE_DAYS, url)
                 market, source = self._market_for(cfg, comps)
                 if not market:
+                    self.last_prices.pop(listing_id(url), None)
                     logger.info(f"   ∅ нет рынка (база пуста, компов коллектора {len(comps)}): "
                                 f"{live_key(cfg)} | {L['title'][:45]}")
                     continue
                 assess = assess_deal(price, market, min_margin=MIN_MARGIN, scam_floor=SCAM_FLOOR)
-                # Правило владельца: заработок на быстрой продаже ≥ MIN_PROFIT_RUB
-                quick, _n, _lbl = self._quick_sale(cfg, market)
-                if not quick or not resale_profit(price, quick, MIN_PROFIT_RUB)[2]:
+                # Проверяем потолок закупки до загрузки полного описания.
+                quick, _n, _lbl = self._quick_sale(cfg, market, url)
+                if not quick or not resale_limits(price, quick)[2]:
                     self.seen.add(url); continue
                 # Тот же хвост оценки, что и в run(); компы — из накопителя коллектора
                 cand = self._build_candidate(L, cfg, market, source, assess,
-                                             comps_for=lambda c: self._raw_comps(c))
+                                             comps_for=lambda c: self._raw_comps(c, QUICK_SALE_DAYS, url))
                 if cand:
                     cand['source_kind'] = 'browser'   # лот от домашнего расширения → тег в уведомлении
                     candidates.append(cand)
@@ -2165,6 +2218,8 @@ class AvitoScannerV2:
     def _watch_card(self, watch, card, *, baseline):
         """Карточка из вкладки фильтра: первая пачка — молча, дальше каждое новое
         объявление не дороже потолка — владельцу (docs/avito-filter-watch.md)."""
+        if '/avtomobili' not in watch.get('url', '') and analyze_condition(card.get('title', '')).is_reject:
+            return
         verdict = decide(watch, card, time.time(), baseline=baseline)
         if verdict == 'send':
             self._send_telegram(watch_alert_text(watch, card),

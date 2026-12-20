@@ -455,9 +455,9 @@ _recorded = []
 _sv.record_hits = lambda ids, *a, **k: _recorded.append(list(ids))
 
 s3 = AvitoScannerV2(None)
-s3.__dict__.update({k: v for k, v in s.__dict__.items() if k != 'seen'})
+s3.__dict__.update({k: v for k, v in s.__dict__.items() if k not in ('seen', 'last_prices')})
 s3.seen = set()
-s3._raw_comps = lambda cfg: []
+s3._raw_comps = lambda cfg, *a: []
 _tg = []
 s3._send_telegram = lambda text, log: (_tg.append(text), True)[1]
 _notif3 = []
@@ -837,7 +837,7 @@ check("протухшая база → живой рынок", _src2 == 'live' a
 
 # протухшая база + мало компов → всё же 'db' (лучше старая Москва, чем ничего)
 _m3, _src3 = s21._market_for(_cfg21, [80000, 81000])
-check("протухшая база + тонкие компы → остаёмся на базе", _src3 == 'db')
+check("протухшая база + тонкие компы → только дайджест", _src3 == 'db-weak')
 
 # ручной оверрайд не протухает: даже старый + живые компы → 'db'
 s21.prices_by_livekey[live_key(_cfg21)]['manual_override'] = True
@@ -1021,7 +1021,7 @@ _now = _tP.time()
 _cfgP = classify('MacBook Air 13 M5 16/512')
 _kP = str(live_key(_cfgP))
 # 7-дневный рынок: 40 цен 105–144 тыс; старые (30 дней назад) дешёвые цены не учитываются
-_fresh = [[105000 + i * 1000, int(_now) - 3600, 0] for i in range(40)]
+_fresh = [[105000 + i * 1000, int(_now) - 3600, 1] for i in range(40)]
 _old = [[60000, int(_now) - 30 * 86400, 0] for _ in range(40)]
 _p10 = robust_stats([e[0] for e in _fresh]).p10
 
@@ -1060,13 +1060,13 @@ check("заработок 19 000 → алерт ушёл", len(_sentQ) == 1)
 _txtQ = re.sub(r'<[^>]+>', '', _sentQ[0]) if _sentQ else ''
 check("в алерте быстрая продажа, заработок и потолок покупки",
       f"Заработок: ~{_rub(19000)} ₽" in _txtQ
-      and f"Покупать не дороже: {_rub(_p10 - 12000)} ₽" in _txtQ
+      and f"Покупать не дороже: {_rub(_p10 * 100 // 113)} ₽" in _txtQ
       and "Быстрая продажа" in _txtQ)
 check("медиана в алерте — по свежим ценам, не ниже быстрой продажи",
       int(re.search(r'Медиана рынка: ([\d ]+) ₽', _txtQ).group(1).replace(' ', '')) >= _p10)
 check("хорошая сделка без пометки «фейк»", 'фейк' not in _txtQ)
 check("в торг уходит потолок покупки, а не старая выкуп-цель",
-      _enqQ and _enqQ[0]['buyout'] == _p10 - 12000)
+      _enqQ and _enqQ[0]['buyout'] == _p10 * 100 // 113)
 _svP.TELEGRAM_URL = _prev_tgP
 
 
@@ -1161,8 +1161,8 @@ check("карточка обхода — в накопителе как моск
       _byurl.get('https://www.avito.ru/moskva/noutbuki/air_m2_1', [0, 0, None])[2] == 1)
 check("уже виденное объявление из обхода тоже идёт в накопитель",
       'https://www.avito.ru/moskva/noutbuki/air_m2_seen' in _byurl)
-check("обычная карточка без города — как раньше, регион неизвестен",
-      _byurl.get('https://www.avito.ru/kazan/noutbuki/air_m2_x', [0, 0, 'x'])[2] is None)
+check("карточка из Казани — не Москва (город в ссылке объявления)",
+      _byurl.get('https://www.avito.ru/kazan/noutbuki/air_m2_x', [0, 0, 'x'])[2] == 0)
 
 # одно объявление — одна запись в накопителе: повторный обход обновляет, а не множит
 _rawf27 = Path(_tmpR.mkdtemp()) / 'raw27.json'
@@ -1193,6 +1193,60 @@ check("страница moskva — московская выдача", _svM.is_m
 check("вся Россия — не московская", not _svM.is_moscow_source("https://www.avito.ru/all/noutbuki?q=macbook&s=104"))
 check("пустой адрес — нет", not _svM.is_moscow_source(""))
 
+
+# ─── 29. Регион цены — по городу в ссылке объявления ─────────────────────────
+print("\n[29] Регион по ссылке объявления")
+check("moskva — Москва", _svM.listing_msk("https://www.avito.ru/moskva/noutbuki/air_m2_123") == 1)
+check("Мытищи — область", _svM.listing_msk("https://www.avito.ru/mytischi/nastolnye_kompyutery/mac_mini_m4_1") == 1)
+check("moskovskaya_oblast_krasnogorsk — область",
+      _svM.listing_msk("https://www.avito.ru/moskovskaya_oblast_krasnogorsk/noutbuki/x_1") == 1)
+check("Питер — не Москва", _svM.listing_msk("https://www.avito.ru/sankt-peterburg/noutbuki/x_1") == 0)
+check("страница выдачи, а не объявление — неизвестно", _svM.listing_msk("https://www.avito.ru/moskva/noutbuki") is None)
+check("не Авито — неизвестно", _svM.listing_msk("https://example.com/moskva/a/b_1") is None)
+_scR, _gotR = _mk_crawl()
+_scR.process_cards([
+    {'url': 'https://www.avito.ru/lipetsk/noutbuki/air_m2_77', 'title': 'MacBook Air 13 M2 8/256', 'price': 52000,
+     'source_url': _CRAWL + '&s=104#bmcrawl'},
+])
+_eR = [e for v in _gotR.values() for e in v]
+check("лот с доставкой из Липецка на московской выдаче — не Москва", _eR and _eR[0][2] == 0)
+check("старая запись «Москва» с питерской ссылкой исправляется при чтении",
+      _svM._norm_raw_entry([70000, 100, 1, "https://www.avito.ru/sankt-peterburg/noutbuki/x_1"])[2] == 0)
+check("запись без ссылки — регион как был", _svM._norm_raw_entry([70000, 100, 1])[2] == 1)
+
+
+print("Проверка переоценки, региона, состояния и вилки закупки")
+from common.market import tiered_resale
+for price, quick, expected in [
+    (35000, 44000, True), (40000, 47199, False), (40000, 47200, True),
+    (40001, 47200, False), (70000, 80500, True), (70001, 80500, False),
+    (120000, 135600, True), (120001, 135600, False), (200000, 224000, True),
+    (200001, 224001, False), (230000, 255000, False), (230000, 257600, True)]:
+    check(f"шкала {price}/{quick}", tiered_resale(price, quick)[2] == expected)
+for phrase in ['только с внешним монитором', 'пятно на матрице', 'экран мерцает',
+               'матрица с полосами', 'не залит, но не заряжается', 'не включается',
+               'без MDM, но не работают порты', 'аккумулятор вздулся', 'зависает на яблоке',
+               'MDM обход', 'iCloud не отвязан', 'нужна замена экрана', 'залил кофе']:
+    check(phrase, analyze_condition(phrase).is_reject)
+for phrase in ['без MDM', 'не вскрывался, в ремонте не был', 'экран без трещин',
+               'вышел из iCloud', 'iCloud отвязан', 'не залит, засветов нет',
+               'не ремонтировался', 'без дефектов', 'не меняли экран']:
+    check(phrase, analyze_condition(phrase).is_ok)
+check("восстановление очереди: цена из свежей пачки", next(c for c in _u2 if c['url']=='old')['price'] == 9)
+_svP.TELEGRAM_URL = 'https://example.invalid'
+sc, sent, enq = _mk_profit()
+card = {'title':'MacBook Air 13 M5 16/512', 'url':'https://www.avito.ru/moskva/noutbuki/test_1122334455', 'price':105000}
+sc._raw_prices_cache[_kP] += [[40000, int(_now), 0]] * 90 + [[90000, int(_now), 1, card['url']]]
+check("РФ и прежняя цена самого лота не входят в P10", sc._quick_sale(_cfgP, None, card['url'])[0] == _p10)
+sc.process_cards([card])
+check("дорогой лот тихо", not sent)
+sc.process_cards([dict(card, price=88000)])
+sc.process_cards([dict(card, price=88000)])
+sc.process_cards([dict(card, price=98000)])
+check("снижение даёт ровно один алерт, дубль и рост молчат", len(sent) == 1)
+check("тот же ID в переименованной ссылке", sc._skip_repeat(card['url'].replace('test_', 'edit_'), 98000))
+check("вчера не получает бонус за свежесть", _svP.parse_age_text('вчера')[1] > 180)
+_svP.TELEGRAM_URL = _prev_tgP
 
 # ─── Итог ────────────────────────────────────────────────────────────────────
 print()

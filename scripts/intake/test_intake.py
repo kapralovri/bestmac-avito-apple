@@ -30,7 +30,7 @@ def run():
     assert {c['url'] for c in data} == {'u1', 'u3'}
     assert next(c for c in data if c['url'] == 'u3')['price'] == 200
 
-    # 2) дедуп по url между вызовами; дубль не перезаписывает цену
+    # 2) дедуп по url между вызовами; последняя цена побеждает
     added2 = server._append([
         {'url': 'u1', 'title': 'dup', 'price': 999},
         {'url': 'u4', 'title': 'F', 'price': 10},
@@ -38,7 +38,7 @@ def run():
     assert added2 == 1, f'added2={added2}'
     data = json.loads(tmp.read_text(encoding='utf-8'))
     assert len({c['url'] for c in data}) == 3
-    assert next(c for c in data if c['url'] == 'u1')['price'] == 100
+    assert next(c for c in data if c['url'] == 'u1')['price'] == 999
 
     # 3) обрезка длинных полей
     server._append([{'url': 'u6', 'title': 'Z' * 500, 'price': 5, 'date': 'D' * 80}])

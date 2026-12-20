@@ -1,6 +1,6 @@
 // BestMac Avito Collector — content script.
 // Каждые ~75с: читает карточки из DOM страницы поиска Avito, дедупит (localStorage),
-// шлёт НОВЫЕ на bestmac.ru/api/intake и обновляет страницу.
+// шлёт новые лоты и изменения цены на bestmac.ru/api/intake и обновляет страницу.
 // Совместимо со старым Chrome (callback-форма chrome.storage, без await-promise API).
 //
 // GST-73: страница по-прежнему сама задаёт такт (быстрый путь), но теперь после
@@ -10,7 +10,11 @@
 
 const DEFAULT_ENDPOINT = "https://bestmac.ru/api/intake";
 const REFRESH_MS = 75000;
-const SEEN_KEY = "bm_seen_urls";
+const SEEN_KEY = "bm_seen_prices_v2";
+function readPrices() {
+  try { return new Map(JSON.parse(localStorage.getItem(SEEN_KEY) || "[]")); }
+  catch { return new Map(); }
+}
 // GST-74: пульс на сервер в тихие часы. Раньше POST уходил, только когда
 // нашлись НОВЫЕ лоты, поэтому спокойная ночь на Avito выглядела на сервере
 // ровно как сдохший коллектор. Из-за этого бот слал ложные «коллектор молчит»,
@@ -171,10 +175,8 @@ async function tick() {
     if (!cfg.token) { storageSet({ lastError: "нет токена (сохрани в попапе)" }); beat(0, false); scheduleReload(); return; }
     const endpoint = cfg.endpoint || DEFAULT_ENDPOINT;
 
-    let seen;
-    try { seen = new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || "[]")); }
-    catch (e) { seen = new Set(); }
-    const fresh = scraped.filter((c) => !seen.has(c.url));
+    const previous = readPrices();
+    const fresh = scraped.filter(c => previous.get(c.url) !== c.price);
 
     // Новых лотов нет — но серверу всё равно надо знать, что мы живы.
     // Шлём пустую пачку, если давно ничего не отправляли.
@@ -206,7 +208,12 @@ async function tick() {
       });
       rememberWatches(resp);
       if (resp.ok) {
-        fresh.forEach((c) => seen.add(c.url));
+        // Параллельные вкладки могли обновить историю за время запроса.
+        const seen = readPrices();
+        for (const c of fresh) {
+          seen.delete(c.url);
+          seen.set(c.url, c.price);
+        }
         try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-4000))); } catch (e) {}
         storageSet({ sent: (cfg.sent || 0) + fresh.length, lastSent: fresh.length,
                      lastAt: Date.now(), lastPostAt: Date.now(), lastError: "" });

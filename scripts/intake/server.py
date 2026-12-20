@@ -97,13 +97,13 @@ def _append(cards, source_url=''):
             cur = json.loads(INCOMING.read_text(encoding='utf-8')) or []
         except Exception:
             cur = []
-    seen = {c.get('url') for c in cur if isinstance(c, dict)}
+    seen = {c.get('url'): i for i, c in enumerate(cur) if isinstance(c, dict)}
     added = 0
     for c in cards:
         if not isinstance(c, dict):
             continue          # мусор (строка/число) — пропускаем, не роняем всю пачку
         u = c.get('url')
-        if not u or u in seen:
+        if not isinstance(u, str) or not u:
             continue
         try:
             price = int(c.get('price') or 0)
@@ -116,8 +116,11 @@ def _append(cards, source_url=''):
         # Адрес вкладки — по нему сканер узнаёт карточки фильтра из бота
         if isinstance(source_url, str) and source_url:
             card['source_url'] = source_url[:1000]
+        if u in seen:
+            cur[seen[u]] = card
+            continue
+        seen[u] = len(cur)
         cur.append(card)
-        seen.add(u)
         added += 1
     INCOMING.parent.mkdir(parents=True, exist_ok=True)
     # Атомарная запись: процессор делает os.replace параллельно — без tmp можно

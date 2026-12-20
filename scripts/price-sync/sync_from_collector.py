@@ -21,6 +21,7 @@ import ast
 import json
 import time
 import argparse
+import re
 import statistics
 from pathlib import Path
 from datetime import datetime
@@ -36,7 +37,7 @@ from common.price_identity import row_identity, canonical_processor  # noqa: E40
 PRICES_FILE = Path(os.environ.get('PRICES_FILE_PATH', SD / "../../public/data/avito-prices.json"))
 RAW_FILE = Path(os.environ.get('INTAKE_RAW_PRICES_PATH', SD / "../../public/data/intake-raw-prices.json"))
 
-MAX_AGE_DAYS = 30      # цены коллектора старше — не учитываем
+MAX_AGE_DAYS = 7      # цены коллектора старше — не учитываем
 MSK_MIN = 6            # минимум московских цен для московской модальной
 ALL_MIN = 10           # иначе — минимум всероссийских
 # GST-74: сколько московских цен делают выборку коллектора достаточно сильной,
@@ -73,6 +74,29 @@ def _key_to_row_skeleton(key_str):
     }
 
 
+_ITEM_ID_RE = re.compile(r'_\d+$')
+
+
+def drop_clones(entries):
+    """Одна цена на одно объявление-шаблон. Магазины выставляют один и тот же лот
+    десятками копий по городам (тот же заголовок, та же цена, разные id): в
+    декабре 2026 полсотни копий «apple_mac_mini_m4_2024_16512_gb» за 88 890 ₽
+    подняли «медиану» Mac mini M4 16/512 до верха рынка. Клон — та же цена и тот
+    же слаг ссылки без номера объявления; из группы оставляем одну запись.
+    Записи без ссылки (старый формат) не трогаем. Московская копия группы
+    важнее региональной: она попадает в московскую выборку."""
+    out, seen = [], set()
+    for e in sorted(entries, key=lambda x: x[2] != 1):
+        if len(e) > 3 and e[3]:
+            slug = _ITEM_ID_RE.sub('', str(e[3]).rstrip('/').rsplit('/', 1)[-1].split('?')[0])
+            key = (int(e[0]), slug)
+            if key in seen:
+                continue
+            seen.add(key)
+        out.append(e)
+    return out
+
+
 def sync_stats(stats, raw_store, now=None,
                max_age_days=MAX_AGE_DAYS, msk_min=MSK_MIN, all_min=ALL_MIN,
                new_msk_min=NEW_MSK_MIN, new_all_min=NEW_ALL_MIN, max_dev=MAX_DEV,
@@ -101,7 +125,7 @@ def sync_stats(stats, raw_store, now=None,
         if not isinstance(entries, list):
             continue
         norm = [_norm_raw_entry(e, now_ts) for e in entries]
-        fresh = [e for e in norm if e[1] >= cutoff]
+        fresh = drop_clones([e for e in norm if cutoff <= e[1] <= now_ts])
         msk = [e[0] for e in fresh if e[2] == 1]
         allp = [e[0] for e in fresh]
         rows = idx.get(key)
@@ -144,6 +168,8 @@ def sync_stats(stats, raw_store, now=None,
                 s['buyout_price'] = buyout
                 s['updated_at'] = stamp
                 s['collector_synced'] = True
+                s['samples_count'] = len(prices)
+                s['market_region'] = 'msk' if is_msk else 'ru'
                 updated += 1
                 tail = " — перебили СВЕЖУЮ запись парсера" if entry_fresh else ""
                 changes.append(f"  ✓ {key}: {old}→{modal} ({src}), выкуп {buyout}{tail}")
@@ -155,7 +181,7 @@ def sync_stats(stats, raw_store, now=None,
                    "min_price": int(min(prices)), "max_price": int(max(prices)),
                    "median_price": int(modal), "buyout_price": buyout,
                    "samples_count": len(prices), "updated_at": stamp,
-                   "collector_synced": True}
+                   "collector_synced": True, "market_region": "msk" if is_msk else "ru"}
             stats.append(row)
             inserted += 1
             changes.append(f"  + {key}: НОВЫЙ конфиг, медиана {modal} ({src}), выкуп {buyout}")
