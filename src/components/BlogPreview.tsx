@@ -25,21 +25,21 @@ const defaultPosts: BlogPost[] = [
     title: "MacBook M4: подробный обзор",
     excerpt: "Новый MacBook Pro на чипе M4 - революция или эволюция? Обзор характеристик, производительности и цен.",
     date: "2024-01-20",
-    author: "Роман Капралов"
+    author: "Роман"
   },
   {
     slug: "macbook-vs-windows",
     title: "MacBook или Windows: что выбрать в 2024",
     excerpt: "Детальное сравнение MacBook и Windows ноутбуков по цене, производительности и экосистеме.",
     date: "2024-01-15",
-    author: "Роман Капралов"
+    author: "Роман"
   },
   {
     slug: "macbook-dlia-studenta",
     title: "Какой MacBook выбрать студенту",
     excerpt: "Лучшие модели MacBook для учебы. Сравнение цен, характеристик и советы по экономии до 50%.",
     date: "2024-01-12",
-    author: "Роман Капралов"
+    author: "Роман"
   }
 ];
 

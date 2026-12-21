@@ -63,7 +63,7 @@ const AboutSection = () => {
           <div className="w-32 h-32 rounded-full overflow-hidden border-2 border-border flex-shrink-0">
             <img
               src={typeof romanPhoto === 'string' ? romanPhoto : romanPhoto.src}
-              alt="Роман Капралов - основатель BestMac"
+              alt="Роман - основатель BestMac"
               className="w-full h-full object-cover"
             />
           </div>

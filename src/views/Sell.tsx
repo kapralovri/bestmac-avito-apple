@@ -1,5 +1,6 @@
 "use client";
 
+import PremiumIntro from "@/components/PremiumIntro";
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -313,37 +314,9 @@ const Sell = ({ initialData = null }: SellProps) => {
         ]} />
 
         <div className="max-w-5xl mx-auto">
-          {/* Hero */}
-          <motion.div
-            className="text-center mb-12"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            <h1 className="text-4xl md:text-5xl font-bold mb-4">
-              Продать макбук в Москве дорого
-            </h1>
-            <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-6">
-              Узнайте реальную рыночную стоимость в онлайн-калькуляторе.
-              Оценка на основе анализа {totalListings > 0 ? totalListings.toLocaleString('ru-RU') : '800+'} предложений.
-            </p>
-
-            <div className="flex flex-wrap justify-center gap-4 text-sm">
-              <div className="flex items-center gap-2 bg-muted/50 px-4 py-2 rounded-full">
-                <Clock className="w-4 h-4 text-primary" />
-                <span>30 секунд</span>
-              </div>
-              <div className="flex items-center gap-2 bg-muted/50 px-4 py-2 rounded-full">
-                <BarChart3 className="w-4 h-4 text-primary" />
-                <span>Реальные цены рынка</span>
-              </div>
-              <div className="flex items-center gap-2 bg-muted/50 px-4 py-2 rounded-full">
-                <TrendingUp className="w-4 h-4 text-primary" />
-                <span>Обновление ежедневно</span>
-              </div>
-            </div>
-          </motion.div>
-
+          <PremiumIntro title="Оценить" accent="Mac" art="case">
+            Выберите модель и конфигурацию для предварительной оценки. Окончательную цену назовём после проверки.
+          </PremiumIntro>
           <Tabs defaultValue="evaluation" className="w-full">
             <div className="flex justify-center mb-12">
               <TabsList className="grid w-full max-w-[400px] grid-cols-2 h-12">

@@ -1,5 +1,6 @@
 "use client";
 
+import PremiumIntro from "@/components/PremiumIntro";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { BookOpen, Calendar, Clock, ArrowRight } from "lucide-react";
@@ -148,36 +149,9 @@ const BlogIndex = () => {
 <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
                 <Breadcrumbs items={breadcrumbItems} />
 
-                <div className="text-center max-w-3xl mx-auto mb-16 mt-8">
-                    <motion.div
-                        initial={{ opacity: 0, y: -20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5 }}
-                    >
-                        <div className="inline-flex items-center justify-center p-3 rounded-full bg-primary/10 mb-6">
-                            <BookOpen className="w-8 h-8 text-primary" />
-                        </div>
-                    </motion.div>
-
-                    <motion.h1
-                        className="text-4xl md:text-5xl font-bold font-apple mb-6"
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, delay: 0.1 }}
-                    >
-                        Блог о технике Apple
-                    </motion.h1>
-
-                    <motion.p
-                        className="text-xl text-muted-foreground"
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, delay: 0.2 }}
-                    >
-                        Всё, что нужно знать перед тем, как купить, продать или выбрать свой идеальный MacBook.
-                    </motion.p>
-                </div>
-
+                <PremiumIntro title="Блог" accent="BestMac" art="keys">
+                  Как выбрать конфигурацию, проверить Mac перед покупкой и подготовить его к продаже.
+                </PremiumIntro>
                 {/* Grid со статьями */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                     {sortedPosts.map((post, index) => (

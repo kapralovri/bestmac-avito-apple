@@ -220,8 +220,8 @@ export default function SellMacbookProSeo({ data }: { data: AvitoPricesData }) {
             </li>
             <li>
               <span className="text-foreground font-medium">Деньги сразу.</span>{' '}
-              Наличными или переводом на карту в момент сделки. Работаем официально —
-              ИП Капралов Р.И., по запросу оформим договор купли-продажи.
+              Наличными или переводом на карту в момент сделки. Работаем через ИП.
+              По запросу оформим договор купли-продажи.
             </li>
           </ol>
           <p className="mb-10 leading-relaxed text-muted-foreground">

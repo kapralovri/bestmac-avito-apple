@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import Script from 'next/script';
 import './globals.css';
+import './premium.css';
+import './inside.css';
 
 // Inter хранится в репозитории (латиница + кириллица, переменный 400–700), а не
 // скачивается с Google Fonts при сборке: Turbopack в Next 16 иногда падает на
@@ -16,7 +18,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import CookieBanner from '@/components/CookieBanner';
 import ContactClickTracker from '@/components/ContactClickTracker';
-import TelegramCta from '@/components/TelegramCta';
+
 import { Toaster } from '@/components/ui/toaster';
 import { Toaster as Sonner } from '@/components/ui/sonner';
 import { organizationSchema } from '@/lib/schema';
@@ -107,9 +109,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </noscript>
 
         <Header />
-        {children}
+        <div className="pm-site">{children}</div>
         <Footer />
-        <TelegramCta />
+
         <CookieBanner />
         <ContactClickTracker />
         <Toaster />

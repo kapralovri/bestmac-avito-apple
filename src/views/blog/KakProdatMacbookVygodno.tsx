@@ -20,7 +20,7 @@ const KakProdatMacbookVygodno = () => {
     "datePublished": "2025-11-15",
     "dateModified": "2026-07-03",
     "wordCount": 1800,
-    "author": { "@type": "Person", "name": "Роман Капралов" },
+    "author": { "@type": "Person", "name": "Роман" },
     "publisher": { "@type": "Organization", "name": "BestMac", "logo": { "@type": "ImageObject", "url": "https://bestmac.ru/favicon.png" } },
     "mainEntityOfPage": { "@type": "WebPage", "@id": "https://bestmac.ru/blog/kak-prodat-macbook-vygodno" }
   }) }}
@@ -45,7 +45,7 @@ const KakProdatMacbookVygodno = () => {
           </h1>
 
           <p className="text-sm text-muted-foreground mb-6">
-            Автор: Роман Капралов — выкупаю технику Apple с 2018 года · Обновлено 3 июля 2026
+            Автор: Роман — выкупаю технику Apple с 2018 года · Обновлено 3 июля 2026
           </p>
 
           <p className="text-xl text-muted-foreground mb-8">
@@ -194,7 +194,7 @@ const KakProdatMacbookVygodno = () => {
               <li>Деньги сразу — наличными или переводом, без «ожидания подтверждения»</li>
               <li>Офис у метро Киевская (Дорогомилово) — он у нас один, филиалов по всему городу мы не рисуем</li>
               <li>Выезд оценщика по Москве и ближнему Подмосковью, если ехать неудобно</li>
-              <li>Работаем официально: ИП Капралов Р.И., договор купли-продажи на сделке</li>
+              <li>Оформляем договор купли-продажи с ИП</li>
             </ul>
 
             <div className="bg-card p-6 rounded-xl border border-border mb-4">
@@ -269,7 +269,7 @@ const KakProdatMacbookVygodno = () => {
           <section className="bg-gradient-to-r from-primary/10 to-secondary/10 p-8 rounded-2xl my-12">
             <h2 className="text-3xl font-bold mb-4">Продать MacBook в BestMac — просто и выгодно</h2>
             <p className="text-lg mb-6">
-              Не хотите тратить недели на Авито? Оценка онлайн за 30 секунд по ценам, которые обновляются ежедневно по 3000+ объявлениям Авито. До 80% от рыночной медианы, деньги сразу. Офис у метро Киевская, выезд оценщика по Москве и ближнему Подмосковью. Работаем официально: ИП Капралов Р.И.
+              Не хотите тратить недели на Авито? Оценка онлайн за 30 секунд по ценам, которые обновляются ежедневно по 3000+ объявлениям Авито. До 80% от рыночной медианы, деньги сразу. Офис у метро Киевская, выезд оценщика по Москве и ближнему Подмосковью. Работаем через ИП.
             </p>
             <div className="flex flex-wrap gap-4">
               <Button size="lg" asChild>

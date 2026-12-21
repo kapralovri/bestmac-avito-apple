@@ -31,12 +31,12 @@ const CookieBanner = () => {
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 pointer-events-none">
+    <div className="bm-cookies pointer-events-none">
       <div className="max-w-5xl mx-auto px-4 pb-4">
-        <div className="pointer-events-auto bg-card border border-border shadow-lg rounded-2xl px-4 py-3 md:px-6 md:py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-sm">
+        <div className="pointer-events-auto bg-card border border-border shadow-lg rounded-2xl px-4 py-3 md:px-6 md:py-4 flex items-center md:justify-between gap-3 text-xs">
           <p className="text-muted-foreground md:mr-4">
-            Мы используем файлы cookie, чтобы улучшить работу сайта, анализировать трафик и запоминать ваши
-            настройки. Продолжая пользоваться сайтом, вы соглашаетесь с использованием cookie.
+            Мы используем cookie для аналитики и сохранения настроек. Продолжая пользоваться сайтом,
+            вы соглашаетесь с использованием cookie.
           </p>
           <div className="flex gap-2 justify-end">
             <Button size="sm" variant="outline" onClick={accept}>

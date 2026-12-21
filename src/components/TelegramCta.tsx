@@ -14,13 +14,16 @@ const BOT_URL = 'https://t.me/thebestmac_bot';
 export default function TelegramCta() {
   const [show, setShow] = useState(false);
   // Метка страницы: бот покажет её в заявке («С сайта: /sell/…»).
-  const href = `${BOT_URL}?start=${botStartParam(usePathname() || '/')}`;
+  const pathname = usePathname();
+  const href = `${BOT_URL}?start=${botStartParam(pathname || '/')}`;
 
   useEffect(() => {
     // показываем с задержкой, чтобы не мешать LCP
     const t = setTimeout(() => setShow(true), 1200);
     return () => clearTimeout(t);
   }, []);
+
+  if (pathname === '/' || pathname === '/buy' || pathname === '/sell') return null;
 
   const handleClick = () => {
     try {
