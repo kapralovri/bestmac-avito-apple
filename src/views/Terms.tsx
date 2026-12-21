@@ -111,7 +111,7 @@ const Terms = () => {
           <section>
             <h2 className="text-2xl font-semibold mb-4">10. Контактная информация</h2>
             <p className="text-muted-foreground">
-              ИП Капралов Р.И.<br />
+              BestMac · ИНН 774385099608<br />
               Телефон: +7 903 299 00 29<br />
               По всем вопросам обращайтесь по указанному телефону.
             </p>

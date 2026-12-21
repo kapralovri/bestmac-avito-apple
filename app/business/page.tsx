@@ -1,3 +1,4 @@
+import PremiumIntro from "@/components/PremiumIntro";
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Breadcrumbs from '@/components/Breadcrumbs';
@@ -55,17 +56,18 @@ export default async function BusinessPage() {
   });
 
   return (
-    <main className="container mx-auto px-4 py-10 md:py-14">
+    <main className="container mx-auto px-4 py-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(service) }} />
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-6xl mx-auto">
         <Breadcrumbs items={[
           { name: 'Главная', url: '/' },
           { name: 'Для бизнеса', url: '/business' },
         ]} />
 
-        <h1 className="text-3xl md:text-5xl font-bold mb-4">Б/у MacBook для компаний и команд</h1>
-        <p className="text-lg text-muted-foreground mb-6">{BUSINESS_INTRO}</p>
+        <PremiumIntro title="Mac" accent="для бизнеса" art="laptop">
+          {BUSINESS_INTRO}
+        </PremiumIntro>
         <ul className="grid sm:grid-cols-2 gap-3 mb-6">
           {BUSINESS_TERMS.map((t) => (
             <li key={t} className="bg-card border border-border/60 rounded-xl p-4 font-medium">{t}</li>

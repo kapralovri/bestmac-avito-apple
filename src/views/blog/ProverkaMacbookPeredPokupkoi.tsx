@@ -53,7 +53,7 @@ const ProverkaMacbookPeredPokupkoi = () => {
     "image": "https://bestmac.ru/og-image.jpg",
     "datePublished": "2025-11-01",
     "dateModified": "2026-09-26",
-    "author": { "@type": "Person", "name": "Роман Капралов" },
+    "author": { "@type": "Person", "name": "Роман" },
     "publisher": { "@type": "Organization", "name": "BestMac", "logo": { "@type": "ImageObject", "url": "https://bestmac.ru/favicon.png" } },
     "mainEntityOfPage": { "@type": "WebPage", "@id": "https://bestmac.ru/blog/proverka-macbook-pered-pokupkoi" }
     }, {
@@ -80,7 +80,7 @@ const ProverkaMacbookPeredPokupkoi = () => {
             Как проверить макбук при покупке: чек-лист для б/у и нового MacBook
           </h1>
           <p className="text-sm text-muted-foreground mb-4">
-            Автор: Роман Капралов — выкупаю технику Apple с 2018 года · Обновлено 26 сентября 2026
+            Автор: Роман — выкупаю технику Apple с 2018 года · Обновлено 26 сентября 2026
           </p>
           <p className="text-xl text-muted-foreground mb-8">
             Что обязательно нужно проверить при покупке б/у MacBook

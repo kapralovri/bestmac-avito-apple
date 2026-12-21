@@ -1,3 +1,5 @@
+import PremiumIntro from "@/components/PremiumIntro";
+import TradeEstimate from "@/components/TradeEstimate";
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Breadcrumbs from '@/components/Breadcrumbs';
@@ -32,22 +34,20 @@ export default function TradeInPage() {
   };
 
   return (
-    <main className="container mx-auto px-4 py-10 md:py-14">
+    <main className="container mx-auto px-4 py-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-6xl mx-auto">
         <Breadcrumbs items={[
           { name: 'Главная', url: '/' },
           { name: 'Выкуп', url: '/sell' },
           { name: 'Трейд-ин', url: '/trade-in' },
         ]} />
 
-        <h1 className="text-3xl md:text-5xl font-bold mb-4">Трейд-ин макбука: сдайте старый MacBook в зачёт другого</h1>
-        <p className="text-lg text-muted-foreground mb-10">
-          Меняете Mac на более новый? Сдайте старый нам в зачёт: {bonus}. Всё решаем на одной
-          встрече у м. Киевская или с выездом по Москве: проверяем старый Mac, засчитываем его
-          и оформляем покупку.
-        </p>
-
+        <PremiumIntro title="Трейд-ин" accent="Mac" art="laptop" actions={<>
+          <Link href="/sell">Оценить Mac ↗</Link><a href="#trade-request">Заявка на обмен ↓</a></>}>
+          Сдайте свой Mac в зачёт другой модели. При обмене {bonus}.
+        </PremiumIntro>
+        <TradeEstimate/>
         <section className="mb-12">
           <h2 className="text-2xl md:text-3xl font-bold mb-6">Как проходит трейд-ин</h2>
           <ol className="grid md:grid-cols-3 gap-4">
@@ -82,16 +82,7 @@ export default function TradeInPage() {
           </p>
         </section>
 
-        <section className="mb-12">
-          <h2 className="text-2xl md:text-3xl font-bold mb-4">Почему трейд-ин удобнее, чем продавать самому</h2>
-          <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-            <li>При зачёте {bonus}.</li>
-            <li>Одна встреча вместо двух сделок: не нужно сначала продавать старый MacBook, а потом искать новый.</li>
-            <li>Не нужно выставлять объявление на Авито, торговаться и встречаться с незнакомыми покупателями.</li>
-            <li>Официальных магазинов Apple в России нет, программы Apple Trade In тоже — сдать старый Mac в зачёт можно у независимых продавцов, например у нас.</li>
-          </ul>
-        </section>
-
+        <details className="pm-more"><summary>Цены по моделям и сравнение способов продажи</summary>
         <PopularBuyoutPrices
           slugs={POPULAR_MODELS.map((m) => m.slug)}
           allLink
@@ -121,6 +112,7 @@ export default function TradeInPage() {
           </div>
         </section>
 
+        </details>
         <section className="mb-12">
           <h2 className="text-2xl md:text-3xl font-bold mb-6">Частые вопросы о трейд-ине</h2>
           <div className="space-y-4">
@@ -136,7 +128,7 @@ export default function TradeInPage() {
 
       <AvitoReviews limit={3} />
 
-      <div className="max-w-3xl mx-auto">
+      <div id="trade-request" className="max-w-3xl mx-auto">
         <LeadForm
           formType="sell"
           title="Заявка на трейд-ин"

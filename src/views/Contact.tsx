@@ -1,5 +1,6 @@
 "use client";
 
+import PremiumIntro from "@/components/PremiumIntro";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,8 @@ const Contact = () => {
   });
 
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
 
   const breadcrumbItems = [
     { name: "Главная", url: "/" },
@@ -41,6 +44,9 @@ const Contact = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending) return;
+    setSending(true);
+    setSendError(false);
     try {
       await sendEmail({ form: "contact", ...formData });
       trackFormSubmit('contact');
@@ -58,8 +64,10 @@ const Contact = () => {
           preferredContact: ""
         });
       }, 3000);
-    } catch (error) {
-      console.error("Error sending message:", error);
+    } catch {
+      setSendError(true);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -70,17 +78,11 @@ const Contact = () => {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Breadcrumbs items={breadcrumbItems} />
         
-        {/* Hero Section */}
-        <div className="text-center mb-16">
-          <h1 className="text-4xl md:text-5xl font-bold font-apple mb-6">
-            Связаться с нами
-          </h1>
-          <p className="text-xl text-muted-foreground max-w-3xl mx-auto mb-8">
-            Есть вопросы о покупке или продаже техники Apple? Хотите получить персональную консультацию? 
-            Мы всегда готовы помочь и ответить на все ваши вопросы.
-          </p>
-        </div>
-
+        <PremiumIntro title="Связаться" accent="с Романом" art="roman" actions={<>
+          <a href="https://t.me/romanmanro">Написать в Telegram ↗</a>
+          <a href="tel:+79032990029">+7 903 299-00-29</a></>}>
+          Помогу выбрать Mac или оценить ваш. Для встречи в офисе на улице Дениса Давыдова, 3 напишите заранее.
+        </PremiumIntro>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
           {/* Contact Form */}
           <Card>
@@ -186,7 +188,8 @@ const Contact = () => {
                     </Select>
                   </div>
 
-                  <Button type="submit" className="w-full bg-gradient-primary hover:opacity-90">
+                  {sendError && <p role="alert">Не удалось отправить заявку. Попробуйте ещё раз или <a className="underline" href="https://t.me/romanmanro">напишите в Telegram</a>.</p>}
+                  <Button type="submit" disabled={sending} aria-busy={sending} className="w-full bg-gradient-primary hover:opacity-90">
                     Отправить сообщение
                     <Send className="w-4 h-4 ml-2" />
                   </Button>
@@ -264,7 +267,7 @@ const Contact = () => {
                     target="_blank" 
                     rel="noopener noreferrer"
                   >
-                    💬 Telegram: @romanmanro
+                    Telegram: @romanmanro
                   </a>
                 </Button>
                 <Button variant="outline" className="w-full justify-start" asChild>
@@ -273,7 +276,7 @@ const Contact = () => {
                     target="_blank" 
                     rel="noopener noreferrer"
                   >
-                    📱 WhatsApp: +7 (903) 299-00-29
+                    WhatsApp: +7 (903) 299-00-29
                   </a>
                 </Button>
               </CardContent>

@@ -1,5 +1,6 @@
 "use client";
 
+import PremiumIntro from "@/components/PremiumIntro";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -172,46 +173,15 @@ const Service = () => {
     <div className="min-h-screen bg-background text-foreground">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceSchema) }} />
       
-      <main className="pt-24 pb-16">
+      <main className="pt-8 pb-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Breadcrumbs items={breadcrumbs} />
           
-          {/* Hero Section */}
-          <motion.div 
-            className="text-center mb-16"
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <Badge variant="secondary" className="mb-4">
-              <Wrench className="w-4 h-4 mr-2" />
-              Партнёрский сервис
-            </Badge>
-            <h1 className="text-4xl md:text-5xl font-bold font-apple mb-6">
-              Сервисный центр Apple
-              <span className="block text-primary mt-2">«Чиним Яблоки»</span>
-            </h1>
-            <p className="text-lg text-muted-foreground max-w-3xl mx-auto mb-8">
-              Профессиональный ремонт MacBook, iPhone, iPad, iMac в Москве. 
-              Бесплатная диагностика, гарантия на все работы, оригинальные запчасти.
-            </p>
-            
-            <div className="flex flex-wrap justify-center gap-4">
-              <Button size="lg" asChild>
-                <a href="tel:+74953695162">
-                  <Phone className="w-5 h-5 mr-2" />
-                  +7 (495) 369-51-62
-                </a>
-              </Button>
-              <Button size="lg" variant="outline" asChild>
-                <a href="https://t.me/romanmanro" target="_blank" rel="noopener noreferrer">
-                  <MessageCircle className="w-5 h-5 mr-2" />
-                  Написать в Telegram
-                </a>
-              </Button>
-            </div>
-          </motion.div>
-
+          <PremiumIntro title="Сервис" accent="Apple" art="keys" actions={<>
+            <a href="tel:+74953695162">+7 495 369-51-62</a>
+            <a href="https://t.me/romanmanro">Написать в Telegram ↗</a></>}>
+            Партнёрский центр «Чиним Яблоки» в Москве. Бесплатная диагностика и ремонт Mac, iPhone и iPad с гарантией.
+          </PremiumIntro>
           {/* Advantages */}
           <motion.div 
             className="grid md:grid-cols-3 gap-6 mb-16"

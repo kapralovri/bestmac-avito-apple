@@ -1,5 +1,6 @@
 "use client";
 
+import PremiumIntro from "@/components/PremiumIntro";
 import { motion } from "framer-motion";
 import { MapPin, Clock, Phone, Navigation } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -72,21 +73,10 @@ const Pickup = () => {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Breadcrumbs items={breadcrumbItems} />
         
-        {/* Hero Section */}
-        <motion.div 
-          className="text-center mb-16"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-        >
-          <h1 className="text-4xl md:text-5xl font-bold font-apple mb-6">
-            Точки самовывоза в Москве
-          </h1>
-          <p className="text-xl text-muted-foreground max-w-3xl mx-auto mb-8">
-            Приезжайте к нам в офис в центре Москвы — район Дорогомилово, метро Киевская, ЦАО. 
-            Проверьте технику перед покупкой, получите консультацию специалиста.
-          </p>
-        </motion.div>
+        <PremiumIntro title="Самовывоз" accent="в Москве" art="case" actions={<a href="tel:+79032990029">Договориться о встрече ↗</a>}>
+          Улица Дениса Давыдова, 3. В офисе можно проверить Mac перед оплатой.
+        </PremiumIntro>
+
 
         {/* Pickup Points */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-16">

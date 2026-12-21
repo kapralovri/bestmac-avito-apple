@@ -16,7 +16,7 @@ const MacbookVsWindows = () => {
     "image": "https://bestmac.ru/og-image.jpg",
     "datePublished": "2025-06-15",
     "dateModified": "2026-03-31",
-    "author": { "@type": "Person", "name": "Роман Капралов" },
+    "author": { "@type": "Person", "name": "Роман" },
     "publisher": { "@type": "Organization", "name": "BestMac", "logo": { "@type": "ImageObject", "url": "https://bestmac.ru/favicon.png" } },
     "mainEntityOfPage": { "@type": "WebPage", "@id": "https://bestmac.ru/blog/macbook-vs-windows" }
   }) }}

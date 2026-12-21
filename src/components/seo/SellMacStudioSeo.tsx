@@ -163,7 +163,7 @@ export default function SellMacStudioSeo({ data }: { data: AvitoPricesData }) {
             <li>
               <span className="text-foreground font-medium">Договор купли-продажи.</span>{' '}
               С паспортными данными и серийным номером. Для сделки на сотни тысяч рублей
-              это защита обеих сторон. Работаем официально: ИП Капралов Р.И.
+              это защита обеих сторон. Работаем через ИП.
             </li>
             <li>
               <span className="text-foreground font-medium">Деньги сразу.</span>{' '}

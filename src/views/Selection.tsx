@@ -1,5 +1,6 @@
 "use client";
 
+import PremiumIntro from "@/components/PremiumIntro";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,8 @@ const Selection = () => {
   };
   const [formData, setFormData] = useState(initialState);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
 
   const breadcrumbItems = [
     { name: "Главная", url: "/" },
@@ -38,6 +41,9 @@ const Selection = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending) return;
+    setSending(true);
+    setSendError(false);
     try {
       await sendEmail({ form: "selection", ...formData, budget: budget[0] });
       trackFormSubmit('selection');
@@ -45,8 +51,10 @@ const Selection = () => {
       setFormData(initialState);
       setBudget([100000]);
       setTimeout(() => setIsSubmitted(false), 3000);
-    } catch (error) {
-      console.error("Error sending message:", error);
+    } catch {
+      setSendError(true);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -61,17 +69,9 @@ const Selection = () => {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Breadcrumbs items={breadcrumbItems} />
         
-        {/* Hero Section */}
-        <div className="text-center mb-16">
-          <h1 className="text-4xl md:text-5xl font-bold font-apple mb-6">
-            Подбор техники Apple
-          </h1>
-          <p className="text-xl text-muted-foreground max-w-3xl mx-auto mb-8">
-            Не знаете, какую технику Apple выбрать? Мы поможем подобрать идеальное решение 
-            под ваши задачи и бюджет. Персональные консультации и рекомендации от экспертов.
-          </p>
-        </div>
-
+        <PremiumIntro title="Подобрать" accent="Mac" art="laptop">
+          Ответьте на несколько вопросов о задачах и бюджете. Подберём модель, память и объём накопителя.
+        </PremiumIntro>
         {/* MacBook Quiz */}
         <MacbookQuiz />
 
@@ -207,7 +207,7 @@ const Selection = () => {
                           className="w-full"
                         />
                         <p className="text-sm text-muted-foreground">
-                          До {budget[0].toLocaleString()} ₽
+                          До {budget[0].toLocaleString('ru-RU')} ₽
                         </p>
                       </div>
                     </div>
@@ -264,7 +264,8 @@ const Selection = () => {
                       />
                     </div>
 
-                    <Button type="submit" className="w-full bg-gradient-primary hover:opacity-90">
+                    {sendError && <p role="alert">Не удалось отправить заявку. Попробуйте ещё раз или <a className="underline" href="https://t.me/romanmanro">напишите в Telegram</a>.</p>}
+                  <Button type="submit" disabled={sending} aria-busy={sending} className="w-full bg-gradient-primary hover:opacity-90">
                       Отправить заявку
                       <ArrowRight className="w-4 h-4 ml-2" />
                     </Button>
